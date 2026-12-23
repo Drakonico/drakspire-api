@@ -10,7 +10,15 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
 
 FROM alpine:3.25
-RUN apk add --no-cache ca-certificates && adduser -D -H -u 10001 appuser
+# Temporary workaround for CVE-2026-124747 (busybox, busybox-binsh, ssl_client < 1.38.0-r12).
+# TODO: Remove --upgrade and the explicit busybox/ssl_client constraints once the upstream
+# alpine:3.25 base image ships with >= 1.38.0-r12.
+RUN apk add --no-cache --upgrade \
+    "busybox>=1.38.0-r12" \
+    "busybox-binsh>=1.38.0-r12" \
+    "ssl_client>=1.38.0-r12" \
+    ca-certificates \
+  && adduser -D -H -u 10001 appuser
 
 WORKDIR /app
 COPY --from=builder /out/server /app/server

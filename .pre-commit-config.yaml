@@ -1,0 +1,49 @@
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+fail_fast: true
+
+repos:
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: Check formatting (gofmt)
+        entry: make fmt-check
+        language: system
+        pass_filenames: false
+
+      - id: go-mod-tidy
+        name: Verify go.mod and go.sum are tidy
+        entry: make tidy-check
+        language: system
+        pass_filenames: false
+
+      - id: go-vet
+        name: Run go vet
+        entry: make vet
+        language: system
+        pass_filenames: false
+
+      - id: golangci-lint
+        name: Run golangci-lint
+        entry: make lint
+        language: system
+        pass_filenames: false
+
+      - id: go-test
+        name: Run tests with race detector
+        entry: make test-race
+        language: system
+        pass_filenames: false
+
+      - id: go-build
+        name: Build all packages
+        entry: go build ./...
+        language: system
+        pass_filenames: false
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: []

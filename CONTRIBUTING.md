@@ -5,7 +5,7 @@ Thank you for contributing! This backend is a strictly read-only Go REST API for
 ## Prerequisites
 
 - Go 1.24+
-- Optional: Docker (for container builds/mock runs), `golangci-lint`, and `govulncheck`
+- Optional: Docker (for container builds/mock runs), `pre-commit` (for local git hooks), `golangci-lint`, and `govulncheck`
 
 ## Branching & Release Model
 
@@ -45,20 +45,28 @@ Version bumps are derived automatically from [Conventional Commits](https://www.
    - Never include real Jira tokens, tenant URLs, group UUIDs, emails, or personal Atlassian account IDs in tests, fixtures, or docs. Use synthetic placeholders (e.g., `00000000-0000-4000-8000-000000000001`).
    - Update [docs/openapi.yaml](./docs/openapi.yaml), [config.example.yaml](./config.example.yaml), and relevant `docs/*.md` files whenever API contracts or configuration change.
 
-4. **Run local verification (mirroring CI):**
+4. **Install local hooks and run verification (mirroring CI):**
+
+   Install the `pre-commit` and `commit-msg` hooks once so formatting, `go mod tidy`, `go vet`, `golangci-lint`, race tests, build, and Conventional Commit messages run automatically before every commit:
+
+   ```bash
+   make hooks
+   ```
+
+   Run checks manually at any time:
 
    ```bash
    make fmt
+   make tidy-check
+   make lint
    make verify
-   go test -race -shuffle=on -count=1 ./...
-   go mod tidy && git diff --exit-code go.mod go.sum
+   make pre-commit
    ```
 
    If installed, also run:
 
    ```bash
-   golangci-lint run
-   govulncheck ./...
+   make vulncheck
    make docker-build
    ```
 
