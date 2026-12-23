@@ -1,3 +1,10 @@
+## [0.1.1](https://github.com/Drakonico/drakspire-api/compare/v0.1.0...v0.1.1) (2026-12-23)
+
+### Bug Fixes
+
+* bump alpine docker version and fix Close with proper error propagation ([f3c9eac](https://github.com/Drakonico/drakspire-api/commit/f3c9eacbce3a42cceee1d8936b8d3e2de3d21f37))
+* **security:** fix CVE-2026-124747 ([69cc31f](https://github.com/Drakonico/drakspire-api/commit/69cc31fedd6425d9d414c366712adcd1d68346b8))
+
 ## [0.1.1-snapshot.2](https://github.com/Drakonico/drakspire-api/compare/v0.1.1-snapshot.1...v0.1.1-snapshot.2) (2026-12-23)
 
 ### Bug Fixes
