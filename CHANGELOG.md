@@ -1,3 +1,9 @@
+## [0.2.0-snapshot.1](https://github.com/Drakonico/drakspire-api/compare/v0.1.1...v0.2.0-snapshot.1) (2026-12-23)
+
+### Features
+
+* **engine:** expose per-task quota breakdown with time spent and status category ([d31e7f7](https://github.com/Drakonico/drakspire-api/commit/d31e7f7b7d4bd92cab7fdb754af30ff96f7f40db))
+
 ## [0.2.0-snapshot.1](https://github.com/Drakonico/drakspire-api/compare/v0.1.1-snapshot.2...v0.2.0-snapshot.1) (2026-12-23)
 
 ### Features
