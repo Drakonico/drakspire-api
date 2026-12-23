@@ -7,7 +7,7 @@ Strictly read-only Go REST API that evaluates priority-ordered Jira Cloud catego
 - **Strictly read-only:** Only calls `GET /rest/api/3/filter/{id}`, `GET /rest/api/3/group/member`, and read-only `POST /rest/api/3/search/jql`.
 - **Priority & quota engine:** Evaluates categories and per-category saved filters in priority order, deduplicates WIP and quota hours by issue key, preserves Jira `ORDER BY`, and never falls back to quota-exhausted categories.
 - **Zero-credential local testing:** Ships with `JIRA_MODE=mock` powered by a real in-memory JQL and `ORDER BY` evaluator.
-- **Container-ready:** Multi-arch (`linux/amd64`, `linux/arm64`) non-root Docker images published to GHCR on release tags.
+- **Container-ready:** Multi-arch (`linux/amd64`, `linux/arm64`) non-root Docker images published to `ghcr.io/drakonico/drakspire-api` when a GitHub Release is published.
 
 ## Quick Start (Mock Mode)
 
@@ -52,7 +52,7 @@ Full machine-readable contract: **[docs/openapi.yaml](./docs/openapi.yaml)** (Op
 
 ## Companion Frontend
 
-This API powers the static Astro 7 + Tailwind CSS v4 + Preact Islands web app (**Drakspire Web**, `drakspire-web` / `../frontend` in the dual-repo workspace). Point the frontend at this server using `PUBLIC_API_BASE_URL` (default `http://localhost:8080`).
+This API powers the static Astro 7 + Tailwind CSS v4 + Preact Islands web app (**Drakspire Web**, `drakspire-web` / `../frontend` in the dual-repo workspace). Point the frontend at this server using `DRAKSPIRE_API_URL` (default `http://localhost:8080`).
 
 ## License
 

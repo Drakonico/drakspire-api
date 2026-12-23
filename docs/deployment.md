@@ -54,8 +54,8 @@ Never commit `.env` files, embed credentials in `config.yaml`, or bake secrets i
 
 Release tags automatically publish signed, multi-arch (`linux/amd64`, `linux/arm64`) container images to GitHub Container Registry with SBOM and provenance attestations:
 
-- Stable release: `ghcr.io/<owner>/<repo>:latest` or pinned `ghcr.io/<owner>/<repo>:1.2.3`
-- Snapshot prerelease (`develop`): `ghcr.io/<owner>/<repo>:1.2.3-snapshot.1`
+- Stable release: `ghcr.io/drakonico/drakspire-api:latest` or pinned `ghcr.io/drakonico/drakspire-api:0.1.1` (also published with major/minor aliases such as `:0.1` and `:0`)
+- Snapshot prerelease (`develop`): `ghcr.io/drakonico/drakspire-api:0.1.1-snapshot.1`
 
 The image runs as non-root user `appuser` (UID `10001`), listens on `PORT` (default `8080`), and includes a built-in `HEALTHCHECK` against `GET /api/health`.
 
@@ -69,7 +69,7 @@ docker run -d --name drakspire-api \
   -e CONFIG_PATH=/app/config.yaml \
   -e CORS_ALLOWED_ORIGIN=https://drakspire.internal.example.com \
   -v /path/to/config.yaml:/app/config.yaml:ro \
-  ghcr.io/<owner>/<repo>:latest
+  ghcr.io/drakonico/drakspire-api:latest
 ```
 
 To build locally instead of pulling from GHCR:
@@ -83,7 +83,7 @@ make docker-build
 ```yaml
 services:
   drakspire-api:
-    image: ghcr.io/<owner>/<repo>:latest
+    image: ghcr.io/drakonico/drakspire-api:latest
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
@@ -118,7 +118,7 @@ spec:
     spec:
       containers:
         - name: server
-          image: ghcr.io/<owner>/<repo>:latest
+          image: ghcr.io/drakonico/drakspire-api:latest
           ports:
             - containerPort: 8080
           env:
@@ -184,7 +184,7 @@ When deploying for a team:
 
 | Symptom / Error Code | Likely Cause | Fix |
 | --- | --- | --- |
-| Browser shows `BACKEND_UNREACHABLE` | Wrong `PUBLIC_API_BASE_URL` baked into frontend, server down, mixed-content HTTP block, or CORS mismatch. | Check `GET /api/health`, check server logs for rejected CORS origin warnings, and verify `CORS_ALLOWED_ORIGIN` matches the exact browser origin. |
+| Browser shows `BACKEND_UNREACHABLE` | Wrong `DRAKSPIRE_API_URL` baked into frontend, server down, mixed-content HTTP block, or CORS mismatch. | Check `GET /api/health`, check server logs for rejected CORS origin warnings, and verify `CORS_ALLOWED_ORIGIN` matches the exact browser origin. |
 | `JIRA_AUTH_FAILED` (`502`, Jira `401`) | Invalid email/token, expired token, or a **scoped** API token used against `*.atlassian.net`. | Re-verify with the `curl` command in Step 1 using a **classic** API token. |
 | `JIRA_FILTER_FORBIDDEN` (`403`) | Configured saved filter is private or not shared with the service account. | Share the filter with the service account or its group in Jira Cloud. |
 | `JIRA_FILTER_NOT_FOUND` (`422`, Jira `404`) | Wrong `jira_filter_id`, deleted filter, or invisible private filter. | Confirm the numeric ID from `/issues/?filter=<ID>` and ensure sharing permissions. |
