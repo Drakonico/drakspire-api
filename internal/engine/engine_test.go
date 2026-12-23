@@ -987,3 +987,66 @@ func TestService_Recommend_FilterPriorityOrderWithinCategory(t *testing.T) {
 		}
 	})
 }
+
+func TestEvaluateCategoryQuota_IssueBreakdownDeduplicatedAndSorted(t *testing.T) {
+	cfg := baseConfig()
+	bau := cfg.Categories["bau"]
+	spent16h30 := int64(16*3600 + 1800)
+	spent3h := int64(3 * 3600)
+
+	mock := &mockJiraClient{
+		filters: map[int]jira.Filter{
+			10001: {ID: 10001, Name: "Critical Incidents"},
+			10002: {ID: 10002, Name: "Level 2 Support"},
+		},
+		searchAllFunc: func(_ context.Context, jql string, fields []string) ([]jira.Issue, error) {
+			hasTimeSpent := false
+			for _, f := range fields {
+				if f == "timespent" {
+					hasTimeSpent = true
+					break
+				}
+			}
+			if !hasTimeSpent {
+				t.Errorf("quota search missing 'timespent' in fields: %+v", fields)
+			}
+			if strings.HasPrefix(jql, "filter = 10001 ") {
+				i1 := makeIssue("OPS-1", "Shared incident", "In Progress", "Highest", "Incident", "eng-1", int64Ptr(8*3600))
+				i1.Fields.TimeSpent = &spent3h
+				i2 := makeIssue("OPS-2", "Big incident", "Done", "High", "Incident", "eng-1", int64Ptr(14*3600))
+				i2.Fields.TimeSpent = &spent16h30
+				return []jira.Issue{i1, i2}, nil
+			}
+			if strings.HasPrefix(jql, "filter = 10002 ") {
+				// Duplicate OPS-1 must be deduplicated, OPS-3 has nil estimate (default 2.5h) and nil timespent.
+				dup := makeIssue("OPS-1", "Shared incident", "In Progress", "Highest", "Incident", "eng-1", int64Ptr(8*3600))
+				i3 := makeIssue("OPS-3", "Unestimated support", "Done", "Low", "Task", "eng-2", nil)
+				return []jira.Issue{dup, i3}, nil
+			}
+			return nil, nil
+		},
+	}
+
+	svc := engine.New(cfg, "https://org.atlassian.net", mock, discardLogger())
+	metrics, err := svc.EvaluateCategoryQuota(context.Background(), bau)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(metrics.Issues) != 3 {
+		t.Fatalf("got %d quota issues, want 3: %+v", len(metrics.Issues), metrics.Issues)
+	}
+
+	// Sorted by QuotaHours desc, Key asc: OPS-2 (14h), OPS-1 (8h), OPS-3 (2.5h default)
+	got0 := metrics.Issues[0]
+	if got0.Key != "OPS-2" || got0.QuotaHours != 14 || got0.EstimateIsDefault || got0.Status != "Done" || got0.StatusCategory != engine.StatusCategoryDone || got0.FilterName != "Critical Incidents" || got0.URL != "https://org.atlassian.net/browse/OPS-2" || got0.TimeSpentHours == nil || *got0.TimeSpentHours != 16.5 {
+		t.Errorf("unexpected metrics.Issues[0]: %+v", got0)
+	}
+	got1 := metrics.Issues[1]
+	if got1.Key != "OPS-1" || got1.QuotaHours != 8 || got1.StatusCategory != engine.StatusCategoryInProgress || got1.TimeSpentHours == nil || *got1.TimeSpentHours != 3 {
+		t.Errorf("unexpected metrics.Issues[1]: %+v", got1)
+	}
+	got2 := metrics.Issues[2]
+	if got2.Key != "OPS-3" || got2.QuotaHours != 2.5 || !got2.EstimateIsDefault || got2.StatusCategory != engine.StatusCategoryDone || got2.FilterName != "Support" || got2.TimeSpentHours != nil {
+		t.Errorf("unexpected metrics.Issues[2]: %+v", got2)
+	}
+}

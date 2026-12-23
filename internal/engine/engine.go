@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/drakonico/drakspire-api/internal/config"
@@ -141,6 +143,7 @@ func (s *Service) EvaluateCategoryQuota(ctx context.Context, cat config.Category
 	doneSet := makeStatusSet(s.cfg.Jira.DoneStatuses)
 
 	seenIssues := make(map[string]struct{})
+	quotaIssues := make([]QuotaIssue, 0)
 	var rawConsumed float64
 	var inProgressCount int
 	var doneCount int
@@ -168,17 +171,46 @@ func (s *Service) EvaluateCategoryQuota(ctx context.Context, cat config.Category
 			}
 			seenIssues[issue.Key] = struct{}{}
 
-			hours, _ := s.estimateHours(issue.Fields.TimeOriginalEstimate)
+			hours, isDefault := s.estimateHours(issue.Fields.TimeOriginalEstimate)
 			rawConsumed += hours
 
-			statusKey := strings.ToLower(namedValue(issue.Fields.Status))
+			var spentHours *float64
+			if issue.Fields.TimeSpent != nil {
+				v := roundTwoDecimals(float64(*issue.Fields.TimeSpent) / 3600.0)
+				spentHours = &v
+			}
+
+			statusName := namedValue(issue.Fields.Status)
+			statusKey := strings.ToLower(statusName)
+			var statusCategory StatusCategory
 			if _, ok := inProgressSet[statusKey]; ok {
 				inProgressCount++
+				statusCategory = StatusCategoryInProgress
 			} else if _, ok := doneSet[statusKey]; ok {
 				doneCount++
+				statusCategory = StatusCategoryDone
 			}
+
+			quotaIssues = append(quotaIssues, QuotaIssue{
+				Key:               issue.Key,
+				Summary:           issue.Fields.Summary,
+				Status:            statusName,
+				StatusCategory:    statusCategory,
+				URL:               s.issueURL(issue.Key),
+				FilterName:        f.Name,
+				QuotaHours:        roundTwoDecimals(hours),
+				EstimateIsDefault: isDefault,
+				TimeSpentHours:    spentHours,
+			})
 		}
 	}
+
+	slices.SortFunc(quotaIssues, func(a, b QuotaIssue) int {
+		if n := cmp.Compare(b.QuotaHours, a.QuotaHours); n != 0 {
+			return n
+		}
+		return cmp.Compare(a.Key, b.Key)
+	})
 
 	metrics := QuotaMetrics{
 		CategoryID:         cat.ID,
@@ -188,6 +220,7 @@ func (s *Service) EvaluateCategoryQuota(ctx context.Context, cat config.Category
 		InProgressCount:    inProgressCount,
 		DoneCount:          doneCount,
 		UniqueIssueCount:   len(seenIssues),
+		Issues:             quotaIssues,
 	}
 
 	if cat.MaxCapacityPercent != nil {
@@ -386,6 +419,7 @@ func (s *Service) Recommend(ctx context.Context, accountID string) (Recommendati
 			consumed := metrics.ConsumedHours
 			eval.ConsumedHours = &consumed
 			eval.IsExhausted = metrics.IsExhausted
+			eval.QuotaIssues = metrics.Issues
 			if metrics.IsExhausted {
 				eval.Outcome = OutcomeQuotaExhausted
 				evaluations = append(evaluations, eval)

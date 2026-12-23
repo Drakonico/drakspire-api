@@ -28,6 +28,7 @@ type IssueFields struct {
 	Status               *NamedField `json:"status"`
 	Assignee             *User       `json:"assignee"`
 	TimeOriginalEstimate *int64      `json:"timeoriginalestimate"`
+	TimeSpent            *int64      `json:"timespent"`
 	Priority             *NamedField `json:"priority"`
 	IssueType            *NamedField `json:"issuetype"`
 }
