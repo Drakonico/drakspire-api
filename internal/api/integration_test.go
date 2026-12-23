@@ -222,11 +222,22 @@ func TestIntegration_LiveJiraCloudWireFlow(t *testing.T) {
 				if !strings.Contains(req.JQL, "resolutiondate >= startOfWeek()") {
 					t.Errorf("quota JQL missing window expression: %s", req.JQL)
 				}
+				hasTimeSpent := false
+				for _, f := range req.Fields {
+					if f == "timespent" {
+						hasTimeSpent = true
+						break
+					}
+				}
+				if !hasTimeSpent {
+					t.Errorf("quota search missing 'timespent' in fields: %+v", req.Fields)
+				}
 				// Multi-page cursor pagination: 12h + 10h = 22h (> 20h BAU cap).
 				if req.NextPageToken == "" {
 					h12 := int64(12 * 3600)
+					s15 := int64(15 * 3600)
 					_ = json.NewEncoder(w).Encode(jira.SearchResponse{
-						Issues:        []jira.Issue{{Key: "BAU-1", Fields: jira.IssueFields{Status: &jira.NamedField{Name: "Done"}, TimeOriginalEstimate: &h12}}},
+						Issues:        []jira.Issue{{Key: "BAU-1", Fields: jira.IssueFields{Summary: "Completed incident", Status: &jira.NamedField{Name: "Done"}, TimeOriginalEstimate: &h12, TimeSpent: &s15}}},
 						NextPageToken: "page-2",
 						IsLast:        false,
 					})
@@ -234,7 +245,7 @@ func TestIntegration_LiveJiraCloudWireFlow(t *testing.T) {
 				}
 				h10 := int64(10 * 3600)
 				_ = json.NewEncoder(w).Encode(jira.SearchResponse{
-					Issues: []jira.Issue{{Key: "BAU-2", Fields: jira.IssueFields{Status: &jira.NamedField{Name: "In Progress"}, TimeOriginalEstimate: &h10}}},
+					Issues: []jira.Issue{{Key: "BAU-2", Fields: jira.IssueFields{Summary: "Ongoing incident", Status: &jira.NamedField{Name: "In Progress"}, TimeOriginalEstimate: &h10}}},
 					IsLast: true,
 				})
 			default:
@@ -298,6 +309,12 @@ func TestIntegration_LiveJiraCloudWireFlow(t *testing.T) {
 	}
 	if result.CategoryEvaluations[0].Outcome != engine.OutcomeQuotaExhausted || *result.CategoryEvaluations[0].ConsumedHours != 22 {
 		t.Errorf("expected paginated BAU quota 22h exhausted, got %+v", result.CategoryEvaluations[0])
+	}
+	quotaIssues := result.CategoryEvaluations[0].QuotaIssues
+	if len(quotaIssues) != 2 ||
+		quotaIssues[0].Key != "BAU-1" || quotaIssues[0].Status != "Done" || quotaIssues[0].StatusCategory != engine.StatusCategoryDone || quotaIssues[0].QuotaHours != 12 || quotaIssues[0].TimeSpentHours == nil || *quotaIssues[0].TimeSpentHours != 15 ||
+		quotaIssues[1].Key != "BAU-2" || quotaIssues[1].Status != "In Progress" || quotaIssues[1].StatusCategory != engine.StatusCategoryInProgress || quotaIssues[1].QuotaHours != 10 || quotaIssues[1].TimeSpentHours != nil {
+		t.Errorf("unexpected BAU quota_issues: %+v", quotaIssues)
 	}
 	if len(result.CategoryEvaluations[0].Filters) != 1 ||
 		result.CategoryEvaluations[0].Filters[0].URL != fakeJira.URL+"/issues/?filter=10001" ||

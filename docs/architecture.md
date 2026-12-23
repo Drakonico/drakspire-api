@@ -59,7 +59,7 @@ Request → WithRecovery → WithRequestLogging → WithCORS → ServeMux Handle
 
 Key implementation details:
 
-- **Minimal field projection:** Every issue search explicitly requests only `summary`, `status`, `assignee`, `timeoriginalestimate`, `priority`, and `issuetype`.
+- **Minimal field projection:** Every issue search explicitly requests only `summary`, `status`, `assignee`, `timeoriginalestimate`, `timespent`, `priority`, and `issuetype`.
 - **HTTP timeout:** Outbound Jira requests use a `15s` timeout.
 - **Preserving saved filter ordering:** Appending `AND` conditions to `filter = <ID>` can lose or conflict with a filter's `ORDER BY`. The client fetches the filter's raw JQL, splits off any top-level `ORDER BY` clause using a quote- and parenthesis-aware parser (`internal/jira/orderby.go`), wraps the base filter predicate with the engine's status/assignee/date clauses, and reapplies the original `ORDER BY`.
 - **Structured error classification:** Failures map to `APIError` kinds (`JIRA_AUTH_FAILED`, `JIRA_FILTER_NOT_FOUND`, `JIRA_FILTER_FORBIDDEN`, `JIRA_INVALID_QUERY`, `JIRA_UPSTREAM_ERROR`), which `internal/api/response.go` converts into HTTP statuses (`403`, `422`, `502`, `500`).

@@ -85,18 +85,18 @@ func NewMockClient() *MockClient {
 			},
 		},
 		// Combined deduplicated BAU quota (10001 + 10002):
-		//   OPS-101 (14h Done) + OPS-104 (8h In Progress, shared across 10001 & 10002) + OPS-109 (12h Done) = 34h
+		//   OPS-101 (14h Done, 16.5h spent) + OPS-104 (8h In Progress, 3.5h spent, shared across 10001 & 10002) + OPS-109 (12h Done, unlogged) = 34h
 		// With config.example.yaml (20% of 160h = 32h), BAU is quota_exhausted until config raises the cap.
 		records: []mockIssueRecord{
 			{
-				Issue:            mockIssue("OPS-101", "Mitigate TLS handshake timeout spike", "Done", "Highest", "Incident", mockEngJordan, secondsPtr(14*3600)),
+				Issue:            mockIssueWithSpent("OPS-101", "Mitigate TLS handshake timeout spike", "Done", "Highest", "Incident", mockEngJordan, secondsPtr(14*3600), secondsPtr(16*3600+1800)),
 				FilterIDs:        []int{10001},
 				ResolvedInWindow: true,
 				Rank:             1,
 				CreatedOrder:     1,
 			},
 			{
-				Issue:        mockIssue("OPS-104", "Investigate webhook retry spike in EU region", "In Progress", "Highest", "Incident", mockEngAlex, secondsPtr(8*3600)),
+				Issue:        mockIssueWithSpent("OPS-104", "Investigate webhook retry spike in EU region", "In Progress", "Highest", "Incident", mockEngAlex, secondsPtr(8*3600), secondsPtr(3*3600+1800)),
 				FilterIDs:    []int{10001, 10002},
 				Rank:         2,
 				CreatedOrder: 2,
@@ -121,13 +121,13 @@ func NewMockClient() *MockClient {
 				CreatedOrder: 5,
 			},
 			{
-				Issue:        mockIssue("DEV-209", "Review PostgreSQL connection pool sizing", "In Review", "Medium", "Task", mockEngAlex, secondsPtr(3*3600)),
+				Issue:        mockIssueWithSpent("DEV-209", "Review PostgreSQL connection pool sizing", "In Review", "Medium", "Task", mockEngAlex, secondsPtr(3*3600), secondsPtr(2*3600)),
 				FilterIDs:    []int{10010},
 				Rank:         6,
 				CreatedOrder: 6,
 			},
 			{
-				Issue:        mockIssue("DEV-215", "Document retry backoff defaults for workers", "In Progress", "Low", "Story", mockEngSam, secondsPtr(4*3600)),
+				Issue:        mockIssueWithSpent("DEV-215", "Document retry backoff defaults for workers", "In Progress", "Low", "Story", mockEngSam, secondsPtr(4*3600), secondsPtr(3600)),
 				FilterIDs:    []int{10010},
 				Rank:         7,
 				CreatedOrder: 7,
@@ -263,7 +263,7 @@ func (m *MockClient) evaluateJQL(jql string) []mockIssueRecord {
 	if !knownFilter {
 		synthetic := []mockIssueRecord{
 			{
-				Issue:        mockIssue(fmt.Sprintf("MOCK-%d", filterID), "Sample in-progress work item", "In Progress", "Medium", "Task", mockEngAlex, secondsPtr(8*3600)),
+				Issue:        mockIssueWithSpent(fmt.Sprintf("MOCK-%d", filterID), "Sample in-progress work item", "In Progress", "Medium", "Task", mockEngAlex, secondsPtr(8*3600), secondsPtr(3*3600)),
 				FilterIDs:    []int{filterID},
 				Rank:         1,
 				CreatedOrder: 1,
@@ -376,6 +376,8 @@ func projectIssueFields(src Issue, fields []string) Issue {
 			out.Fields.Assignee = src.Fields.Assignee
 		case "timeoriginalestimate":
 			out.Fields.TimeOriginalEstimate = src.Fields.TimeOriginalEstimate
+		case "timespent":
+			out.Fields.TimeSpent = src.Fields.TimeSpent
 		case "priority":
 			out.Fields.Priority = src.Fields.Priority
 		case "issuetype":
@@ -431,6 +433,10 @@ func compareInt(a, b int) int {
 }
 
 func mockIssue(key, summary, status, priority, issueType, assigneeID string, estSeconds *int64) Issue {
+	return mockIssueWithSpent(key, summary, status, priority, issueType, assigneeID, estSeconds, nil)
+}
+
+func mockIssueWithSpent(key, summary, status, priority, issueType, assigneeID string, estSeconds, spentSeconds *int64) Issue {
 	var assignee *User
 	if assigneeID != "" {
 		assignee = &User{AccountID: assigneeID}
@@ -445,6 +451,7 @@ func mockIssue(key, summary, status, priority, issueType, assigneeID string, est
 			IssueType:            &NamedField{Name: issueType},
 			Assignee:             assignee,
 			TimeOriginalEstimate: estSeconds,
+			TimeSpent:            spentSeconds,
 		},
 	}
 }
