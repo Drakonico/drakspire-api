@@ -89,8 +89,8 @@ Version bumps are derived automatically from [Conventional Commits](https://www.
 ## CI Workflows
 
 - **[.github/workflows/verify.yml](./.github/workflows/verify.yml)** — Runs on PRs and pushes to `develop`/`master` (and before every release): Conventional Commits check, Go test matrix (`1.24`–`1.27`) with `-race -shuffle=on -count=1`, `go mod tidy` diff check, `go vet`, `gofmt` + `golangci-lint`, `govulncheck`, and Docker build + Trivy scan (`CRITICAL,HIGH`).
-- **[.github/workflows/release.yml](./.github/workflows/release.yml)** — Runs `semantic-release` on pushes to `develop`/`master`, then updates `CHANGELOG.md`, `package.json`, `package-lock.json`, pushes tags, and creates GitHub Releases.
-- **[.github/workflows/docker.yml](./.github/workflows/docker.yml)** — Runs on `v*` tag pushes: Trivy SARIF scan followed by multi-arch (`linux/amd64`, `linux/arm64`) build & push to GHCR with SBOM and provenance attestations.
+- **[.github/workflows/release.yml](./.github/workflows/release.yml)** — Runs `semantic-release` on pushes to `develop`/`master`, then updates `CHANGELOG.md`, pushes tags, and creates GitHub Releases.
+- **[.github/workflows/docker.yml](./.github/workflows/docker.yml)** — Runs when a GitHub Release is published: Trivy SARIF scan followed by multi-arch (`linux/amd64`, `linux/arm64`) build & push to GHCR with SBOM and provenance attestations.
 - **[.github/dependabot.yml](./.github/dependabot.yml)** — Weekly grouped `gomod`, `docker`, and `github-actions` update PRs targeting `develop`.
 
 ## Pull Request Checklist
