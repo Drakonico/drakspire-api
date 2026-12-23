@@ -169,6 +169,34 @@ paths:
                             priority: 1
                             url: https://your-domain.atlassian.net/issues/?filter=10001
                             outcome: not_evaluated
+                        quota_issues:
+                          - key: OPS-101
+                            summary: Mitigate TLS handshake timeout spike
+                            status: Done
+                            status_category: done
+                            url: https://your-domain.atlassian.net/browse/OPS-101
+                            filter_name: Critical Incidents
+                            quota_hours: 14
+                            estimate_is_default: false
+                            time_spent_hours: 16.5
+                          - key: OPS-109
+                            summary: Backfill billing ledger export for tenant support
+                            status: Done
+                            status_category: done
+                            url: https://your-domain.atlassian.net/browse/OPS-109
+                            filter_name: Level 2 Support
+                            quota_hours: 12
+                            estimate_is_default: false
+                            time_spent_hours: null
+                          - key: OPS-104
+                            summary: Investigate webhook retry spike in EU region
+                            status: In Progress
+                            status_category: in_progress
+                            url: https://your-domain.atlassian.net/browse/OPS-104
+                            filter_name: Critical Incidents
+                            quota_hours: 8
+                            estimate_is_default: false
+                            time_spent_hours: 3.5
                       - category_id: projects
                         category_name: Initiatives & Projects
                         priority: 2
@@ -208,6 +236,34 @@ paths:
                             priority: 1
                             url: https://your-domain.atlassian.net/issues/?filter=10001
                             outcome: not_evaluated
+                        quota_issues:
+                          - key: OPS-101
+                            summary: Mitigate TLS handshake timeout spike
+                            status: Done
+                            status_category: done
+                            url: https://your-domain.atlassian.net/browse/OPS-101
+                            filter_name: Critical Incidents
+                            quota_hours: 14
+                            estimate_is_default: false
+                            time_spent_hours: 16.5
+                          - key: OPS-109
+                            summary: Backfill billing ledger export for tenant support
+                            status: Done
+                            status_category: done
+                            url: https://your-domain.atlassian.net/browse/OPS-109
+                            filter_name: Level 2 Support
+                            quota_hours: 12
+                            estimate_is_default: false
+                            time_spent_hours: null
+                          - key: OPS-104
+                            summary: Investigate webhook retry spike in EU region
+                            status: In Progress
+                            status_category: in_progress
+                            url: https://your-domain.atlassian.net/browse/OPS-104
+                            filter_name: Critical Incidents
+                            quota_hours: 8
+                            estimate_is_default: false
+                            time_spent_hours: 3.5
         "400":
           description: Missing or invalid `accountId` query parameter (`INVALID_PARAMETER`).
           content:
@@ -466,6 +522,42 @@ components:
         outcome:
           $ref: "#/components/schemas/FilterOutcome"
 
+    StatusCategory:
+      type: string
+      enum: [in_progress, done]
+
+    QuotaIssue:
+      type: object
+      required:
+        - key
+        - summary
+        - status
+        - url
+        - quota_hours
+        - estimate_is_default
+        - time_spent_hours
+      properties:
+        key:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        status_category:
+          $ref: "#/components/schemas/StatusCategory"
+        url:
+          type: string
+          format: uri
+        filter_name:
+          type: string
+        quota_hours:
+          type: number
+        estimate_is_default:
+          type: boolean
+        time_spent_hours:
+          type: ["number", "null"]
+          description: Actual logged time spent in Jira (`timespent` converted to hours), or null when no time is logged.
+
     CategoryEvaluation:
       type: object
       required:
@@ -500,6 +592,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CategoryFilterLink"
+        quota_issues:
+          type: array
+          description: Deduplicated issues contributing to this category's consumed quota hours, sorted by `quota_hours` descending then `key` ascending.
+          items:
+            $ref: "#/components/schemas/QuotaIssue"
 
     RecommendationStatus:
       type: string

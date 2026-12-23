@@ -9,6 +9,7 @@ var RequiredIssueFields = []string{
 	"status",
 	"assignee",
 	"timeoriginalestimate",
+	"timespent",
 	"priority",
 	"issuetype",
 }
@@ -111,6 +112,30 @@ type CategoryFilterLink struct {
 	Outcome      FilterOutcome `json:"outcome"`
 }
 
+// StatusCategory classifies an issue's workflow status against the configured
+// jira.in_progress_statuses and jira.done_statuses lists.
+type StatusCategory string
+
+const (
+	// StatusCategoryInProgress indicates the issue's status matches jira.in_progress_statuses.
+	StatusCategoryInProgress StatusCategory = "in_progress"
+	// StatusCategoryDone indicates the issue's status matches jira.done_statuses.
+	StatusCategoryDone StatusCategory = "done"
+)
+
+// QuotaIssue represents a single Jira issue contributing to a category's quota consumption.
+type QuotaIssue struct {
+	Key               string         `json:"key"`
+	Summary           string         `json:"summary"`
+	Status            string         `json:"status"`
+	StatusCategory    StatusCategory `json:"status_category,omitempty"`
+	URL               string         `json:"url"`
+	FilterName        string         `json:"filter_name,omitempty"`
+	QuotaHours        float64        `json:"quota_hours"`
+	EstimateIsDefault bool           `json:"estimate_is_default"`
+	TimeSpentHours    *float64       `json:"time_spent_hours"`
+}
+
 // CategoryEvaluation is the API-facing summary for one configured category.
 type CategoryEvaluation struct {
 	CategoryID         string               `json:"category_id"`
@@ -122,6 +147,7 @@ type CategoryEvaluation struct {
 	IsExhausted        bool                 `json:"is_exhausted"`
 	Outcome            CategoryOutcome      `json:"outcome"`
 	Filters            []CategoryFilterLink `json:"filters"`
+	QuotaIssues        []QuotaIssue         `json:"quota_issues,omitempty"`
 }
 
 // QuotaMetrics captures detailed category consumption metrics reusable by future overview endpoints.
@@ -135,6 +161,7 @@ type QuotaMetrics struct {
 	DoneCount          int
 	UniqueIssueCount   int
 	IsExhausted        bool
+	Issues             []QuotaIssue
 }
 
 // RecommendationStatus indicates whether a task was found or the eligible backlog is empty.
