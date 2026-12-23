@@ -234,20 +234,22 @@ func resolveMockConfigPath() string {
 
 // LoadFile opens path, strictly decodes YAML (rejecting unknown keys), and
 // validates all configuration invariants before returning.
-func LoadFile(path string) (*Config, error) {
+func LoadFile(path string) (cfg *Config, retErr error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("open config file %q: %w", path, err)
 	}
 	defer func() {
-		_ = file.Close()
+		if closeErr := file.Close(); closeErr != nil && retErr == nil {
+			retErr = fmt.Errorf("close config file %q: %w", path, closeErr)
+		}
 	}()
 
-	cfg, err := Parse(file)
+	parsed, err := Parse(file)
 	if err != nil {
 		return nil, fmt.Errorf("load config file %q: %w", path, err)
 	}
-	return cfg, nil
+	return parsed, nil
 }
 
 // Parse strictly decodes YAML from r (rejecting unknown fields), populates

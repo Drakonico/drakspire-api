@@ -1,0 +1,47 @@
+name: Verify Commits
+
+on:
+  pull_request:
+    branches: ["master", "develop"]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-commits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  commits:
+    name: Conventional Commits
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install commitlint
+        run: |
+          mkdir -p "${RUNNER_TEMP}/commitlint"
+          npm --prefix "${RUNNER_TEMP}/commitlint" install --no-save --no-audit --no-fund \
+            @commitlint/cli@21.3.0 \
+            @commitlint/config-conventional@21.3.0
+          printf 'export default { extends: ["@commitlint/config-conventional"] };\n' > "${RUNNER_TEMP}/commitlint/commitlint.config.mjs"
+
+      - name: Validate Conventional Commits
+        run: '"${RUNNER_TEMP}/commitlint/node_modules/.bin/commitlint" --config "${RUNNER_TEMP}/commitlint/commitlint.config.mjs" --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose'
+
+      - name: Validate Pull Request title (Conventional Commits)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | "${RUNNER_TEMP}/commitlint/node_modules/.bin/commitlint" --config "${RUNNER_TEMP}/commitlint/commitlint.config.mjs" --verbose

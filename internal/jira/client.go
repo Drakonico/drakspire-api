@@ -126,7 +126,7 @@ type jiraErrorWireResponse struct {
 
 // GetFilter retrieves a saved Jira filter by ID and extracts its trailing ORDER BY clause.
 // Results are cached in memory for the configured TTL.
-func (c *HTTPClient) GetFilter(ctx context.Context, filterID int) (Filter, error) {
+func (c *HTTPClient) GetFilter(ctx context.Context, filterID int) (out Filter, retErr error) {
 	if cached, ok := c.filterCache.get(filterID); ok {
 		return cached, nil
 	}
@@ -147,7 +147,14 @@ func (c *HTTPClient) GetFilter(ctx context.Context, filterID int) (Filter, error
 		}
 	}
 	defer func() {
-		_ = resp.Body.Close()
+		if closeErr := resp.Body.Close(); closeErr != nil && retErr == nil {
+			retErr = &APIError{
+				Kind:     KindUpstream,
+				FilterID: filterID,
+				Message:  "failed to close Jira filter response",
+				Err:      closeErr,
+			}
+		}
 	}()
 
 	if resp.StatusCode != http.StatusOK {
@@ -175,7 +182,7 @@ func (c *HTTPClient) GetFilter(ctx context.Context, filterID int) (Filter, error
 }
 
 // SearchJQL executes a single page query against POST /rest/api/3/search/jql.
-func (c *HTTPClient) SearchJQL(ctx context.Context, reqBody SearchRequest) (SearchResponse, error) {
+func (c *HTTPClient) SearchJQL(ctx context.Context, reqBody SearchRequest) (result SearchResponse, retErr error) {
 	payload, err := json.Marshal(reqBody)
 	if err != nil {
 		return SearchResponse{}, fmt.Errorf("marshal search request: %w", err)
@@ -197,7 +204,13 @@ func (c *HTTPClient) SearchJQL(ctx context.Context, reqBody SearchRequest) (Sear
 		}
 	}
 	defer func() {
-		_ = resp.Body.Close()
+		if closeErr := resp.Body.Close(); closeErr != nil && retErr == nil {
+			retErr = &APIError{
+				Kind:    KindUpstream,
+				Message: "failed to close Jira search response",
+				Err:     closeErr,
+			}
+		}
 	}()
 
 	if resp.StatusCode != http.StatusOK {
@@ -282,18 +295,27 @@ func (c *HTTPClient) GetGroupMembers(ctx context.Context, groupID string) ([]Use
 
 		if resp.StatusCode != http.StatusOK {
 			apiErr := c.parseGenericError(resp, "failed to fetch Jira group members")
-			_ = resp.Body.Close()
+			if closeErr := resp.Body.Close(); closeErr != nil {
+				return nil, fmt.Errorf("%w: close response body: %w", apiErr, closeErr)
+			}
 			return nil, apiErr
 		}
 
 		var wire groupMemberWireResponse
 		decodeErr := json.NewDecoder(resp.Body).Decode(&wire)
-		_ = resp.Body.Close()
+		closeErr := resp.Body.Close()
 		if decodeErr != nil {
 			return nil, &APIError{
 				Kind:    KindUpstream,
 				Message: "failed to decode Jira group members response",
 				Err:     decodeErr,
+			}
+		}
+		if closeErr != nil {
+			return nil, &APIError{
+				Kind:    KindUpstream,
+				Message: "failed to close Jira group members response",
+				Err:     closeErr,
 			}
 		}
 

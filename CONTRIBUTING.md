@@ -5,7 +5,7 @@ Thank you for contributing! This backend is a strictly read-only Go REST API for
 ## Prerequisites
 
 - Go 1.24+
-- Optional: Docker (for container builds/mock runs), `golangci-lint`, and `govulncheck`
+- Optional: Docker (for container builds/mock runs), `pre-commit` (for local git hooks), `golangci-lint`, and `govulncheck`
 
 ## Branching & Release Model
 
@@ -45,20 +45,28 @@ Version bumps are derived automatically from [Conventional Commits](https://www.
    - Never include real Jira tokens, tenant URLs, group UUIDs, emails, or personal Atlassian account IDs in tests, fixtures, or docs. Use synthetic placeholders (e.g., `00000000-0000-4000-8000-000000000001`).
    - Update [docs/openapi.yaml](./docs/openapi.yaml), [config.example.yaml](./config.example.yaml), and relevant `docs/*.md` files whenever API contracts or configuration change.
 
-4. **Run local verification (mirroring CI):**
+4. **Install local hooks and run verification (mirroring CI):**
+
+   Install the `pre-commit` and `commit-msg` hooks once so formatting, `go mod tidy`, `go vet`, `golangci-lint`, race tests, build, and Conventional Commit messages run automatically before every commit:
+
+   ```bash
+   make hooks
+   ```
+
+   Run checks manually at any time:
 
    ```bash
    make fmt
+   make tidy-check
+   make lint
    make verify
-   go test -race -shuffle=on -count=1 ./...
-   go mod tidy && git diff --exit-code go.mod go.sum
+   make pre-commit
    ```
 
    If installed, also run:
 
    ```bash
-   golangci-lint run
-   govulncheck ./...
+   make vulncheck
    make docker-build
    ```
 
@@ -76,13 +84,15 @@ Version bumps are derived automatically from [Conventional Commits](https://www.
    git push -u origin feat/short-description
    ```
 
-   PRs targeting `master` also validate the PR title against Conventional Commits.
+   All PRs targeting `develop` or `master` validate both commit messages and the PR title against Conventional Commits.
 
 ## CI Workflows
 
-- **[.github/workflows/verify.yml](./.github/workflows/verify.yml)** — Runs on PRs to `develop`/`master` (and before every release): Conventional Commits check, Go test matrix (`1.24`–`1.27`) with `-race -shuffle=on -count=1`, `go mod tidy` diff check, `go vet`, `gofmt` + `golangci-lint`, `govulncheck`, and Docker build + Trivy scan (`CRITICAL,HIGH`).
-- **[.github/workflows/release.yml](./.github/workflows/release.yml)** — Runs `verify.yml` on pushes to `develop`/`master`, then runs `semantic-release` to update `CHANGELOG.md`, push tags, and create GitHub Releases.
-- **[.github/workflows/docker.yml](./.github/workflows/docker.yml)** — Runs on `v*` tag pushes: Trivy SARIF scan followed by multi-arch (`linux/amd64`, `linux/arm64`) build & push to GHCR with SBOM and provenance attestations.
+- **[.github/workflows/verify.yml](./.github/workflows/verify.yml)** — Runs on pushes to `develop`/`master` and PRs to `develop`: Go test matrix (`1.24`–`1.27`) with `-race -shuffle=on -count=1`, `go mod tidy` diff check, `go vet`, `gofmt` + `golangci-lint`, and `govulncheck`.
+- **[.github/workflows/verify-commits.yml](./.github/workflows/verify-commits.yml)** — Runs on all PRs to `develop`/`master` (including title/body edits): validates Conventional Commits for both the commit range and the PR title.
+- **[.github/workflows/trivy.yaml](./.github/workflows/trivy.yaml)** — Runs on pushes to `develop`/`master`, PRs to `develop`, weekly Friday schedule, and manual dispatch: builds the Docker image, scans with Trivy (`CRITICAL,HIGH`, ignoring unfixed), and uploads SARIF results to the GitHub Security tab.
+- **[.github/workflows/release.yml](./.github/workflows/release.yml)** — Runs `semantic-release` on pushes to `develop`/`master`, then updates `CHANGELOG.md`, pushes tags, and creates GitHub Releases.
+- **[.github/workflows/docker.yml](./.github/workflows/docker.yml)** — Runs when a GitHub Release is published: Trivy SARIF scan followed by multi-arch (`linux/amd64`, `linux/arm64`) build & push to GHCR with SBOM and provenance attestations.
 - **[.github/dependabot.yml](./.github/dependabot.yml)** — Weekly grouped `gomod`, `docker`, and `github-actions` update PRs targeting `develop`.
 
 ## Pull Request Checklist
