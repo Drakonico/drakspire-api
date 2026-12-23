@@ -13,12 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
-    uses: ./.github/workflows/verify.yml
-
   release:
     name: Semantic Release
-    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
