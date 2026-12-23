@@ -1,3 +1,9 @@
+## [0.1.1-snapshot.2](https://github.com/Drakonico/drakspire-api/compare/v0.1.1-snapshot.1...v0.1.1-snapshot.2) (2026-12-23)
+
+### Bug Fixes
+
+* **security:** fix CVE-2026-124747 ([69cc31f](https://github.com/Drakonico/drakspire-api/commit/69cc31fedd6425d9d414c366712adcd1d68346b8))
+
 ## [0.1.1-snapshot.1](https://github.com/Drakonico/drakspire-api/compare/v0.1.0...v0.1.1-snapshot.1) (2026-12-23)
 
 ### Bug Fixes
