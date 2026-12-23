@@ -1,0 +1,582 @@
+openapi: "3.1.0"
+
+info:
+  title: Drakspire API
+  version: "1.0.0"
+  summary: Strictly read-only REST API for recommending an engineer's next Jira Cloud task.
+  description: |
+    Evaluates priority-ordered Jira Cloud categories, saved filters, and team
+    capacity quotas configured in `config.yaml` to recommend an engineer's next
+    task without modifying any data in Jira Cloud.
+
+    Only read-only Jira Cloud REST API v3 calls are made:
+    `GET /rest/api/3/filter/{id}`, `GET /rest/api/3/group/member`, and
+    read-only `POST /rest/api/3/search/jql`.
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Health
+    description: Service health and loaded configuration summary.
+  - name: Team
+    description: Team member discovery from Jira group or config fallback.
+  - name: Recommendations
+    description: Priority- and quota-aware next-task recommendations.
+
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Service health and configuration check
+      description: Returns server readiness, Jira mode (`jira` or `mock`), and a non-sensitive summary of the loaded configuration.
+      responses:
+        "200":
+          description: Service is healthy and configuration is loaded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                mode: mock
+                config_loaded: true
+                categories_count: 2
+                quota_window:
+                  type: weekly
+                  rolling_days: 7
+                team_capacity_hours: 160
+
+  /api/members:
+    get:
+      operationId: listMembers
+      tags: [Team]
+      summary: List selectable team members
+      description: |
+        Returns active engineers from `team.jira_group_id` via Jira Cloud
+        (`source: "jira_group"`), or falls back to `team.members` from
+        `config.yaml` (`source: "config_fallback"`) if no group is configured,
+        the group request fails due to permissions, or no active users are returned.
+      responses:
+        "200":
+          description: List of team members and resolution source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembersResponse"
+              example:
+                source: jira_group
+                members:
+                  - account_id: mock-eng-alex
+                    display_name: Alex Rivera
+                  - account_id: mock-eng-sam
+                    display_name: Sam Patel
+                  - account_id: mock-eng-jordan
+                    display_name: Jordan Lee
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/JiraGatewayError"
+
+  /api/recommendation:
+    get:
+      operationId: getRecommendation
+      tags: [Recommendations]
+      summary: Recommend the next task for an engineer
+      description: |
+        Computes:
+        1. In-progress tasks (`active_tasks`) across all configured categories and filters, deduplicated by issue key.
+        2. Quota consumption per category in ascending `priority` order.
+        3. The primary recommended task (`recommendation`), up to 5 ordered follow-up candidates (`upcoming_tasks`), and full decision transparency (`category_evaluations`).
+
+        Categories skipped due to exhausted quota are never used as fallback.
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          description: Engineer's Atlassian account ID (or mock persona ID in mock mode).
+          schema:
+            type: string
+            pattern: "^[a-zA-Z0-9:._-]+$"
+          example: mock-eng-alex
+      responses:
+        "200":
+          description: Recommendation result (either `recommended` or `empty_backlog`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecommendationResponse"
+              examples:
+                recommended:
+                  summary: Task recommended with WIP warning and exhausted BAU category
+                  value:
+                    status: recommended
+                    account_id: mock-eng-alex
+                    active_tasks:
+                      - key: OPS-104
+                        summary: Investigate webhook retry spike in EU region
+                        status: In Progress
+                        url: https://your-domain.atlassian.net/browse/OPS-104
+                        priority: Highest
+                        issue_type: Incident
+                        category_id: bau
+                        category_name: Operations / BAU
+                        filter_name: Critical Incidents
+                    recommendation:
+                      key: DEV-312
+                      summary: Add idempotency key to billing consumer
+                      url: https://your-domain.atlassian.net/browse/DEV-312
+                      category_id: projects
+                      category_name: Initiatives & Projects
+                      filter_name: Prioritized Backlog
+                      estimate_hours: 4
+                      estimate_is_default: false
+                      assignment_status: assigned_to_user
+                      priority: High
+                      issue_type: Story
+                      status: Ready for Dev
+                    upcoming_tasks:
+                      - key: DEV-315
+                        summary: Document retry backoff defaults for webhook clients
+                        url: https://your-domain.atlassian.net/browse/DEV-315
+                        category_id: projects
+                        category_name: Initiatives & Projects
+                        filter_name: Prioritized Backlog
+                        estimate_hours: 2
+                        estimate_is_default: false
+                        assignment_status: unassigned
+                        priority: Medium
+                        issue_type: Task
+                        status: To Do
+                    category_evaluations:
+                      - category_id: bau
+                        category_name: Operations / BAU
+                        priority: 1
+                        max_capacity_percent: 20
+                        limit_hours: 32
+                        consumed_hours: 34
+                        is_exhausted: true
+                        outcome: quota_exhausted
+                        filters:
+                          - id: critical_incidents
+                            name: Critical Incidents
+                            jira_filter_id: 10001
+                            priority: 1
+                            url: https://your-domain.atlassian.net/issues/?filter=10001
+                            outcome: not_evaluated
+                      - category_id: projects
+                        category_name: Initiatives & Projects
+                        priority: 2
+                        max_capacity_percent: null
+                        limit_hours: null
+                        consumed_hours: null
+                        is_exhausted: false
+                        outcome: selected
+                        filters:
+                          - id: prioritized_backlog
+                            name: Prioritized Backlog
+                            jira_filter_id: 10010
+                            priority: 1
+                            url: https://your-domain.atlassian.net/issues/?filter=10010
+                            outcome: selected
+                empty_backlog:
+                  summary: No eligible candidates remain
+                  value:
+                    status: empty_backlog
+                    account_id: mock-eng-jordan
+                    active_tasks: []
+                    recommendation: null
+                    upcoming_tasks: []
+                    category_evaluations:
+                      - category_id: bau
+                        category_name: Operations / BAU
+                        priority: 1
+                        max_capacity_percent: 20
+                        limit_hours: 32
+                        consumed_hours: 34
+                        is_exhausted: true
+                        outcome: quota_exhausted
+                        filters:
+                          - id: critical_incidents
+                            name: Critical Incidents
+                            jira_filter_id: 10001
+                            priority: 1
+                            url: https://your-domain.atlassian.net/issues/?filter=10001
+                            outcome: not_evaluated
+        "400":
+          description: Missing or invalid `accountId` query parameter (`INVALID_PARAMETER`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: Query parameter 'accountId' is required.
+        "403":
+          description: Service account lacks permission to read a configured saved filter (`JIRA_FILTER_FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                error:
+                  code: JIRA_FILTER_FORBIDDEN
+                  message: Access denied to Jira filter 10001. Ensure the filter is shared with the service account.
+                  details:
+                    filter_id: 10001
+                    filter_name: Critical Incidents
+                    jira_status: 403
+        "422":
+          description: Configured filter not found (`JIRA_FILTER_NOT_FOUND`) or JQL query rejected by Jira (`JIRA_INVALID_QUERY`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                filter_not_found:
+                  summary: Filter ID does not exist
+                  value:
+                    error:
+                      code: JIRA_FILTER_NOT_FOUND
+                      message: Jira filter 10001 was not found.
+                      details:
+                        filter_id: 10001
+                        filter_name: Critical Incidents
+                        jira_status: 404
+                invalid_query:
+                  summary: Unbounded JQL or invalid field
+                  value:
+                    error:
+                      code: JIRA_INVALID_QUERY
+                      message: Jira rejected the JQL query for filter 10001.
+                      details:
+                        filter_id: 10001
+                        filter_name: Critical Incidents
+                        jira_messages:
+                          - Unbounded JQL queries are not allowed here.
+                        jira_status: 400
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/JiraGatewayError"
+
+components:
+  responses:
+    InternalError:
+      description: Unexpected internal server error (`INTERNAL_ERROR`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: An unexpected internal error occurred.
+    JiraGatewayError:
+      description: Jira Cloud rejected authentication (`JIRA_AUTH_FAILED`) or returned an upstream error (`JIRA_UPSTREAM_ERROR`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            auth_failed:
+              summary: Invalid credentials or scoped token sent to site URL
+              value:
+                error:
+                  code: JIRA_AUTH_FAILED
+                  message: Jira Cloud rejected the service account credentials.
+                  details:
+                    jira_status: 401
+            upstream_error:
+              summary: Timeout, rate limit, or Jira 5xx response
+              value:
+                error:
+                  code: JIRA_UPSTREAM_ERROR
+                  message: Jira Cloud request failed with HTTP 503.
+                  details:
+                    jira_status: 503
+
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - mode
+        - config_loaded
+        - categories_count
+        - quota_window
+        - team_capacity_hours
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        mode:
+          type: string
+          enum: [jira, mock]
+        config_loaded:
+          type: boolean
+        categories_count:
+          type: integer
+          minimum: 1
+        quota_window:
+          $ref: "#/components/schemas/QuotaWindow"
+        team_capacity_hours:
+          type: number
+          minimum: 0
+
+    QuotaWindow:
+      type: object
+      required: [type, rolling_days]
+      properties:
+        type:
+          type: string
+          enum: [weekly, monthly, rolling_days]
+        rolling_days:
+          type: integer
+          description: Only applied when `type` is `rolling_days`.
+
+    MemberSource:
+      type: string
+      enum: [jira_group, config_fallback]
+
+    Member:
+      type: object
+      required: [account_id, display_name]
+      properties:
+        account_id:
+          type: string
+        display_name:
+          type: string
+        avatar_url:
+          type: string
+          format: uri
+
+    MembersResponse:
+      type: object
+      required: [source, members]
+      properties:
+        source:
+          $ref: "#/components/schemas/MemberSource"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+
+    ActiveTask:
+      type: object
+      required: [key, summary, status, url, priority, issue_type]
+      properties:
+        key:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        url:
+          type: string
+          format: uri
+        priority:
+          type: string
+        issue_type:
+          type: string
+        category_id:
+          type: string
+        category_name:
+          type: string
+        filter_name:
+          type: string
+
+    AssignmentStatus:
+      type: string
+      enum: [unassigned, assigned_to_user]
+
+    Recommendation:
+      type: object
+      required:
+        - key
+        - summary
+        - url
+        - category_id
+        - category_name
+        - filter_name
+        - estimate_hours
+        - estimate_is_default
+        - assignment_status
+        - priority
+        - issue_type
+        - status
+      properties:
+        key:
+          type: string
+        summary:
+          type: string
+        url:
+          type: string
+          format: uri
+        category_id:
+          type: string
+        category_name:
+          type: string
+        filter_name:
+          type: string
+        estimate_hours:
+          type: number
+        estimate_is_default:
+          type: boolean
+          description: True when `timeoriginalestimate` was null in Jira and `jira.default_estimate_hours` was applied.
+        assignment_status:
+          $ref: "#/components/schemas/AssignmentStatus"
+        priority:
+          type: string
+        issue_type:
+          type: string
+        status:
+          type: string
+
+    CategoryOutcome:
+      type: string
+      enum: [selected, quota_exhausted, no_candidates, not_evaluated]
+
+    FilterOutcome:
+      type: string
+      enum: [selected, no_candidates, not_evaluated]
+
+    CategoryFilterLink:
+      type: object
+      required: [name, jira_filter_id, priority, url, outcome]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        jira_filter_id:
+          type: integer
+        priority:
+          type: integer
+          minimum: 1
+        url:
+          type: string
+          format: uri
+        outcome:
+          $ref: "#/components/schemas/FilterOutcome"
+
+    CategoryEvaluation:
+      type: object
+      required:
+        - category_id
+        - category_name
+        - priority
+        - max_capacity_percent
+        - limit_hours
+        - consumed_hours
+        - is_exhausted
+        - outcome
+        - filters
+      properties:
+        category_id:
+          type: string
+        category_name:
+          type: string
+        priority:
+          type: integer
+          minimum: 1
+        max_capacity_percent:
+          type: ["number", "null"]
+        limit_hours:
+          type: ["number", "null"]
+        consumed_hours:
+          type: ["number", "null"]
+        is_exhausted:
+          type: boolean
+        outcome:
+          $ref: "#/components/schemas/CategoryOutcome"
+        filters:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryFilterLink"
+
+    RecommendationStatus:
+      type: string
+      enum: [recommended, empty_backlog]
+
+    RecommendationResponse:
+      type: object
+      required:
+        - status
+        - account_id
+        - active_tasks
+        - recommendation
+        - upcoming_tasks
+        - category_evaluations
+      properties:
+        status:
+          $ref: "#/components/schemas/RecommendationStatus"
+        account_id:
+          type: string
+        active_tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActiveTask"
+        recommendation:
+          oneOf:
+            - $ref: "#/components/schemas/Recommendation"
+            - type: "null"
+        upcoming_tasks:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/Recommendation"
+        category_evaluations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryEvaluation"
+
+    ErrorCode:
+      type: string
+      enum:
+        - INVALID_PARAMETER
+        - JIRA_AUTH_FAILED
+        - JIRA_FILTER_NOT_FOUND
+        - JIRA_FILTER_FORBIDDEN
+        - JIRA_INVALID_QUERY
+        - JIRA_UPSTREAM_ERROR
+        - INTERNAL_ERROR
+
+    ErrorDetails:
+      type: object
+      properties:
+        filter_id:
+          type: integer
+        filter_name:
+          type: string
+        jira_messages:
+          type: array
+          items:
+            type: string
+        jira_status:
+          type: integer
+      additionalProperties: true
+
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+        details:
+          $ref: "#/components/schemas/ErrorDetails"
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorBody"

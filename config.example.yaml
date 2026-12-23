@@ -1,0 +1,86 @@
+# Drakspire API — Example Configuration
+# Copy this file to config.yaml and adjust for your team and Jira Cloud instance.
+# IMPORTANT: Do NOT put Jira credentials (email/token/base URL) in this file.
+# Provide them via environment variables (see .env.example).
+
+team:
+  # Static total team capacity (in hours) for the configured quota window.
+  total_capacity_hours: 160
+
+  # Time window used when counting tasks in jira.done_statuses toward category quotas.
+  quota_window:
+    type: "weekly" # supported values: "weekly" | "monthly" | "rolling_days"
+    rolling_days: 7 # only used when type == "rolling_days"
+
+  # Primary option: Jira Group ID (UUID) used to dynamically fetch team members
+  # via GET /rest/api/3/group/member?groupId=<id>.
+  # Note: Jira Cloud typically requires "Administer Jira" permission for this endpoint.
+  jira_group_id: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+
+  # Optional fallback list used if jira_group_id is empty, fails due to permissions,
+  # or returns no active Atlassian users.
+  members: []
+    # - display_name: "Alex Rivera"
+    #   account_id: "5b10ac8d82e05b22cc7d4ef5"
+
+jira:
+  # Valid statuses for tasks ready to be picked up.
+  todo_statuses:
+    - "To Do"
+    - "Ready for Dev"
+
+  # In-progress statuses (shown in the engineer WIP banner and count toward quota).
+  in_progress_statuses:
+    - "In Progress"
+    - "In Review"
+
+  # Completed statuses (count toward quota when done_date_field is within quota_window).
+  done_statuses:
+    - "Done"
+    - "Closed"
+
+  # Jira date field used to scope done_statuses within team.quota_window
+  # (e.g., "resolutiondate", "statusCategoryChangedDate", or custom field "cf[10010]").
+  done_date_field: "resolutiondate"
+
+  # Default estimate in hours applied when timeoriginalestimate is null in Jira.
+  # An explicit 0 estimate in Jira is preserved as 0 (not replaced by this default).
+  default_estimate_hours: 0
+
+# Categories are defined as a map keyed by category ID and evaluated strictly
+# in ascending `priority` order (1 = highest priority; unique positive integers).
+# IMPORTANT saved filter requirements in Jira Cloud:
+#   1. Saved filters must define a bounding scope (e.g., project = ABC) because
+#      /rest/api/3/search/jql rejects unbounded JQL queries with HTTP 400.
+#   2. Saved filters should NOT exclude in_progress_statuses or done_statuses,
+#      otherwise WIP warnings and quota consumption calculations will miss issues.
+#   3. The service account must have permission to read every configured filter
+#      (private filters owned by another user will fail with 403/404).
+categories:
+  bau:
+    priority: 1
+    name: "Operations / BAU"
+    # Maximum percentage of team.total_capacity_hours allowed.
+    # Omit or set to null for unlimited capacity.
+    max_capacity_percent: 20
+    # Jira saved filters as a map keyed by filter ID, evaluated strictly in
+    # ascending `priority` order (1 = highest; unique positive integers).
+    filters:
+      critical_incidents:
+        priority: 1
+        name: "Critical Incidents"
+        jira_filter_id: 10001
+      level_2_support:
+        priority: 2
+        name: "Level 2 Support"
+        jira_filter_id: 10002
+
+  projects:
+    priority: 2
+    name: "Initiatives & Projects"
+    max_capacity_percent: null
+    filters:
+      prioritized_backlog:
+        priority: 1
+        name: "Prioritized Backlog"
+        jira_filter_id: 10010

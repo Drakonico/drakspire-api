@@ -1,0 +1,95 @@
+# Contributing
+
+Thank you for contributing! This backend is a strictly read-only Go REST API for recommending the next task from Jira Cloud.
+
+## Prerequisites
+
+- Go 1.24+
+- Optional: Docker (for container builds/mock runs), `golangci-lint`, and `govulncheck`
+
+## Branching & Release Model
+
+This repository uses two long-lived branches with automated `semantic-release` ([.releaserc.json](./.releaserc.json)):
+
+- **`develop`** — Default integration branch. **Open all feature and fix pull requests against `develop`.** Merges publish snapshot prereleases (`vX.Y.Z-snapshot.N`).
+- **`master`** — Production release branch. Promotions from `develop` to `master` publish stable releases (`vX.Y.Z`), update `CHANGELOG.md`, and trigger GHCR container publishing.
+
+Version bumps are derived automatically from [Conventional Commits](https://www.conventionalcommits.org/):
+
+- `feat:` → minor bump (`0.1.0` → `0.2.0`)
+- `fix:` → patch bump (`0.1.0` → `0.1.1`)
+- `feat!:` or `BREAKING CHANGE:` → major bump (`0.x.y` → `1.0.0`)
+- `docs:`, `refactor:`, `test:`, `chore:` → no release unless combined with `feat`/`fix`/breaking
+
+## Step-by-Step Development Workflow
+
+1. **Fork/clone and branch from `develop`:**
+
+   ```bash
+   git checkout develop
+   git pull origin develop
+   git checkout -b feat/short-description
+   ```
+
+2. **Run the server locally:**
+   - **Mock mode (recommended, no Jira credentials needed):**
+     ```bash
+     make run-mock
+     ```
+   - **Live Jira mode:** Copy `.env.example` to `.env` and `config.example.yaml` to `config.yaml`, configure your read-only service account (see [docs/deployment.md](./docs/deployment.md)), then run `make run`.
+   - **Pairing with the frontend without Docker:** With `make run-mock` (or `make run`) listening on `:8080`, run `make dev` in `../frontend` — default `CORS_ALLOWED_ORIGIN` already permits `http://localhost:4321` and `http://127.0.0.1:4321`.
+
+3. **Make your changes:**
+   - Keep the **read-only guarantee**: only issue `GET /rest/api/3/filter/{id}`, `GET /rest/api/3/group/member`, and read-only `POST /rest/api/3/search/jql`. Do not add write/mutation endpoints.
+   - Keep tests deterministic using mocked `jira.Client` implementations or `httptest.NewServer`. Prefer full-stack wire tests so real Jira Cloud REST API v3 quirks (`fields` projection, `nextPageToken` pagination, error mapping, CORS) remain covered.
+   - Never include real Jira tokens, tenant URLs, group UUIDs, emails, or personal Atlassian account IDs in tests, fixtures, or docs. Use synthetic placeholders (e.g., `00000000-0000-4000-8000-000000000001`).
+   - Update [docs/openapi.yaml](./docs/openapi.yaml), [config.example.yaml](./config.example.yaml), and relevant `docs/*.md` files whenever API contracts or configuration change.
+
+4. **Run local verification (mirroring CI):**
+
+   ```bash
+   make fmt
+   make verify
+   go test -race -shuffle=on -count=1 ./...
+   go mod tidy && git diff --exit-code go.mod go.sum
+   ```
+
+   If installed, also run:
+
+   ```bash
+   golangci-lint run
+   govulncheck ./...
+   make docker-build
+   ```
+
+   To preview or browse Go package documentation and runnable `Example*` tests locally:
+
+   ```bash
+   make doc        # Print GoDoc and examples via go doc -all -ex
+   make doc-serve  # Serve HTML GoDoc locally via go doc -http
+   ```
+
+5. **Commit using Conventional Commits and open a PR targeting `develop`:**
+
+   ```bash
+   git commit -m "feat: add concise description"
+   git push -u origin feat/short-description
+   ```
+
+   PRs targeting `master` also validate the PR title against Conventional Commits.
+
+## CI Workflows
+
+- **[.github/workflows/verify.yml](./.github/workflows/verify.yml)** — Runs on PRs to `develop`/`master` (and before every release): Conventional Commits check, Go test matrix (`1.24`–`1.27`) with `-race -shuffle=on -count=1`, `go mod tidy` diff check, `go vet`, `gofmt` + `golangci-lint`, `govulncheck`, and Docker build + Trivy scan (`CRITICAL,HIGH`).
+- **[.github/workflows/release.yml](./.github/workflows/release.yml)** — Runs `verify.yml` on pushes to `develop`/`master`, then runs `semantic-release` to update `CHANGELOG.md`, push tags, and create GitHub Releases.
+- **[.github/workflows/docker.yml](./.github/workflows/docker.yml)** — Runs on `v*` tag pushes: Trivy SARIF scan followed by multi-arch (`linux/amd64`, `linux/arm64`) build & push to GHCR with SBOM and provenance attestations.
+- **[.github/dependabot.yml](./.github/dependabot.yml)** — Weekly grouped `gomod`, `docker`, and `github-actions` update PRs targeting `develop`.
+
+## Pull Request Checklist
+
+- [ ] Branched from and targeting `develop` (unless promoting `develop` → `master`).
+- [ ] `make verify` passes cleanly (including `-race`).
+- [ ] New or changed behavior is covered by tests.
+- [ ] [docs/openapi.yaml](./docs/openapi.yaml), [config.example.yaml](./config.example.yaml), and docs are updated if contracts or config changed.
+- [ ] Commits follow Conventional Commits.
+- [ ] No credentials, `.env` files, personal Jira IDs, or real tenant data are included.

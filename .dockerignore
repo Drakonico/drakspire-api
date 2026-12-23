@@ -1,0 +1,9 @@
+.git
+.env
+config.yaml
+bin
+coverage.out
+*.test
+.agents
+skills-lock.json
+README.md

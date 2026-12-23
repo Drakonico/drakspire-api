@@ -1,0 +1,160 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: ["master", "develop"]
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch: {}
+  workflow_call: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  commits:
+    name: Conventional Commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install commitlint
+        run: |
+          mkdir -p "${RUNNER_TEMP}/commitlint"
+          npm --prefix "${RUNNER_TEMP}/commitlint" install --no-save --no-audit --no-fund \
+            @commitlint/cli@21.3.0 \
+            @commitlint/config-conventional@21.3.0
+          printf 'export default { extends: ["@commitlint/config-conventional"] };\n' > "${RUNNER_TEMP}/commitlint/commitlint.config.mjs"
+
+      - name: Validate Conventional Commits
+        run: '"${RUNNER_TEMP}/commitlint/node_modules/.bin/commitlint" --config "${RUNNER_TEMP}/commitlint/commitlint.config.mjs" --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose'
+
+      - name: Validate Pull Request title (Conventional Commits)
+        if: github.base_ref == 'master'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | "${RUNNER_TEMP}/commitlint/node_modules/.bin/commitlint" --config "${RUNNER_TEMP}/commitlint/commitlint.config.mjs" --verbose
+
+  test:
+    name: Test (Go ${{ matrix.go }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.24", "1.25", "1.26", "1.27"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+
+      - name: Verify and download dependencies
+        run: |
+          go mod verify
+          go mod download
+
+      - name: Check go mod tidy
+        if: matrix.go == '1.27'
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run tests
+        run: go test -v -race -shuffle=on -count=1 -coverprofile=coverage.out ./...
+
+      - name: Build server binary
+        run: go build ./cmd/server
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: latest
+          args: --timeout 5m
+
+  security:
+    name: Vulnerability Check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: Run govulncheck
+        uses: golang/govulncheck-action@v1
+
+  docker-validate:
+    name: Docker Build & Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t drakspire-api:ci .
+
+      - name: Run Trivy scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: drakspire-api:ci
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"

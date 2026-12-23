@@ -1,0 +1,26 @@
+# Binaries
+/bin/
+/server
+
+# Local secrets & runtime configuration
+.env
+.env.*
+!.env.example
+config.yaml
+config.*.yaml
+!config.example.yaml
+
+# Test artifacts
+coverage.out
+*.test
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Local agent tooling
+.agents/
+skills-lock.json
+AGENTS.md
+CLAUDE.md
