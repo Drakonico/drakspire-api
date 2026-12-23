@@ -1,3 +1,9 @@
+## [0.3.0-snapshot.1](https://github.com/Drakonico/drakspire-api/compare/v0.2.0...v0.3.0-snapshot.1) (2026-12-23)
+
+### Features
+
+* **logging:** emit ECS 8.11 compatible structured JSON logs ([c099c7d](https://github.com/Drakonico/drakspire-api/commit/c099c7dedf2095290d29fa58dd1124e690f91988))
+
 ## [0.2.0](https://github.com/Drakonico/drakspire-api/compare/v0.1.1...v0.2.0) (2026-12-23)
 
 ### Features
