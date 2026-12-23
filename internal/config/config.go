@@ -33,6 +33,7 @@ const (
 	defaultMockJiraBaseURL   = "https://mock-jira.example.atlassian.net"
 	defaultPort              = "8080"
 	defaultCORSAllowedOrigin = "http://localhost:4321,http://127.0.0.1:4321"
+	defaultLogLevel          = "info"
 )
 
 var doneDateFieldPattern = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9_]*|cf\[\d+\])$`)
@@ -46,6 +47,7 @@ type EnvConfig struct {
 	ConfigPath        string
 	Port              string
 	CORSAllowedOrigin string
+	LogLevel          string
 }
 
 // Config represents the generic YAML configuration model for the recommendation engine.
@@ -162,6 +164,7 @@ func LoadEnv() (EnvConfig, error) {
 	configPath := strings.TrimSpace(os.Getenv("CONFIG_PATH"))
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	corsOrigin := strings.TrimSpace(os.Getenv("CORS_ALLOWED_ORIGIN"))
+	logLevel := strings.ToLower(strings.TrimSpace(os.Getenv("LOG_LEVEL")))
 
 	if port == "" {
 		port = defaultPort
@@ -169,8 +172,16 @@ func LoadEnv() (EnvConfig, error) {
 	if corsOrigin == "" {
 		corsOrigin = defaultCORSAllowedOrigin
 	}
-
 	var errs []error
+	switch logLevel {
+	case "":
+		logLevel = defaultLogLevel
+	case "warning":
+		logLevel = "warn"
+	case "debug", "info", "warn", "error":
+	default:
+		errs = append(errs, fmt.Errorf("LOG_LEVEL %q must be one of: debug, info, warn, error", logLevel))
+	}
 	if jiraMode != JiraModeLive && jiraMode != JiraModeMock {
 		errs = append(errs, fmt.Errorf("JIRA_MODE %q must be one of: %s, %s", jiraMode, JiraModeLive, JiraModeMock))
 	}
@@ -219,6 +230,7 @@ func LoadEnv() (EnvConfig, error) {
 		ConfigPath:        configPath,
 		Port:              port,
 		CORSAllowedOrigin: corsOrigin,
+		LogLevel:          logLevel,
 	}, nil
 }
 

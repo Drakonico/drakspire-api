@@ -17,6 +17,7 @@ Copy [.env.example](../.env.example) to `.env` for local development, or inject 
 | `CONFIG_PATH` | No | `config.yaml` | Path to YAML configuration. In `JIRA_MODE=mock`, falls back to `config.example.yaml` when `config.yaml` is missing. |
 | `PORT` | No | `8080` | TCP port the HTTP server listens on. |
 | `CORS_ALLOWED_ORIGIN` | No | `http://localhost:4321,http://127.0.0.1:4321` | Allowed browser origin(s): a single origin, comma-separated list, or `*`. |
+| `LOG_LEVEL` | No | `info` | Minimum ECS JSON log level: `debug`, `info`, `warn` (or `warning`), or `error`. |
 
 ## `config.yaml` Reference
 

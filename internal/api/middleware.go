@@ -1,21 +1,44 @@
 package api
 
 import (
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"runtime/debug"
 	"strings"
 	"time"
+
+	"github.com/drakonico/drakspire-api/internal/logging"
 )
 
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
+	bytes  int64
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	n, err := r.ResponseWriter.Write(b)
+	r.bytes += int64(n)
+	return n, err
+}
+
+func clientAddress(remoteAddr string) string {
+	trimmed := strings.TrimSpace(remoteAddr)
+	if trimmed == "" {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(trimmed)
+	if err != nil {
+		return trimmed
+	}
+	return host
 }
 
 // WithCORS enables CORS headers for one or more comma-separated frontend origins
@@ -42,10 +65,16 @@ func WithCORS(allowedOrigin string, logger *slog.Logger, next http.Handler) http
 				if _, ok := allowedSet[reqOrigin]; ok {
 					w.Header().Set("Access-Control-Allow-Origin", reqOrigin)
 				} else {
-					logger.Warn("cors origin rejected",
-						"origin", reqOrigin,
-						"allowed_origins", allowed,
-						"path", r.URL.Path,
+					logger.WarnContext(r.Context(), "cors origin rejected",
+						logging.EventAttr("event", []string{"web"}, []string{"denied"}, "cors_origin_rejected", "failure"),
+						slog.Group("http",
+							slog.Group("request", slog.String("method", r.Method)),
+						),
+						slog.Group("url", slog.String("path", r.URL.Path)),
+						slog.Group("labels",
+							slog.String("cors_origin", reqOrigin),
+							slog.String("cors_allowed_origins", strings.Join(allowed, ",")),
+						),
 					)
 				}
 			case len(allowed) == 1:
@@ -75,18 +104,38 @@ func parseAllowedOrigins(raw string) []string {
 	return out
 }
 
-// WithRequestLogging emits a structured slog entry for every completed HTTP request.
+// WithRequestLogging emits an ECS-compatible structured slog entry for every completed HTTP request.
 func WithRequestLogging(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		logger.Info("http request",
-			"method", r.Method,
-			"path", r.URL.Path,
-			"status", rec.status,
-			"duration_ms", time.Since(start).Milliseconds(),
-		)
+
+		outcome := "success"
+		if rec.status >= http.StatusBadRequest {
+			outcome = "failure"
+		}
+
+		attrs := []any{
+			logging.TimedEventAttr("event", []string{"web"}, []string{"access"}, "http_request", outcome, time.Since(start)),
+			slog.Group("http",
+				slog.String("version", fmt.Sprintf("%d.%d", r.ProtoMajor, r.ProtoMinor)),
+				slog.Group("request", slog.String("method", r.Method)),
+				slog.Group("response",
+					slog.Int("status_code", rec.status),
+					slog.Int64("bytes", rec.bytes),
+				),
+			),
+			slog.Group("url", slog.String("path", r.URL.Path)),
+		}
+		if addr := clientAddress(r.RemoteAddr); addr != "" {
+			attrs = append(attrs, slog.Group("client", slog.String("address", addr)))
+		}
+		if ua := r.UserAgent(); ua != "" {
+			attrs = append(attrs, slog.Group("user_agent", slog.String("original", ua)))
+		}
+
+		logger.InfoContext(r.Context(), "http request", attrs...)
 	})
 }
 
@@ -95,11 +144,15 @@ func WithRecovery(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				logger.Error("panic recovered",
-					"panic", rec,
-					"stack", string(debug.Stack()),
+				logger.ErrorContext(r.Context(), "panic recovered",
+					logging.EventAttr("event", []string{"web"}, []string{"error"}, "panic_recovered", "failure"),
+					slog.Group("http",
+						slog.Group("request", slog.String("method", r.Method)),
+					),
+					slog.Group("url", slog.String("path", r.URL.Path)),
+					logging.PanicAttr(rec, string(debug.Stack())),
 				)
-				writeError(w, logger, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected internal error occurred.", nil)
+				writeError(r.Context(), w, logger, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected internal error occurred.", nil)
 			}
 		}()
 		next.ServeHTTP(w, r)

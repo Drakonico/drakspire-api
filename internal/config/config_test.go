@@ -357,6 +357,7 @@ func TestLoadEnv(t *testing.T) {
 		t.Setenv("CONFIG_PATH", "")
 		t.Setenv("PORT", "")
 		t.Setenv("CORS_ALLOWED_ORIGIN", "")
+		t.Setenv("LOG_LEVEL", "")
 
 		env, err := config.LoadEnv()
 		if err != nil {
@@ -376,6 +377,42 @@ func TestLoadEnv(t *testing.T) {
 		}
 		if env.CORSAllowedOrigin != "http://localhost:4321,http://127.0.0.1:4321" {
 			t.Errorf("CORSAllowedOrigin = %q, want http://localhost:4321,http://127.0.0.1:4321", env.CORSAllowedOrigin)
+		}
+		if env.LogLevel != "info" {
+			t.Errorf("LogLevel = %q, want info", env.LogLevel)
+		}
+	})
+
+	t.Run("accepts valid LOG_LEVEL values and normalizes warning", func(t *testing.T) {
+		t.Setenv("JIRA_MODE", "mock")
+		for _, tc := range []struct {
+			input string
+			want  string
+		}{
+			{"debug", "debug"},
+			{"INFO", "info"},
+			{"warn", "warn"},
+			{"WARNING", "warn"},
+			{"error", "error"},
+		} {
+			t.Setenv("LOG_LEVEL", tc.input)
+			env, err := config.LoadEnv()
+			if err != nil {
+				t.Fatalf("LOG_LEVEL=%q unexpected error: %v", tc.input, err)
+			}
+			if env.LogLevel != tc.want {
+				t.Errorf("LOG_LEVEL=%q -> %q, want %q", tc.input, env.LogLevel, tc.want)
+			}
+		}
+	})
+
+	t.Run("rejects invalid LOG_LEVEL", func(t *testing.T) {
+		t.Setenv("JIRA_MODE", "mock")
+		t.Setenv("LOG_LEVEL", "verbose")
+
+		_, err := config.LoadEnv()
+		if err == nil || !strings.Contains(err.Error(), "LOG_LEVEL") {
+			t.Fatalf("expected LOG_LEVEL error, got %v", err)
 		}
 	})
 

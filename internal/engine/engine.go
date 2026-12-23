@@ -11,6 +11,7 @@ import (
 
 	"github.com/drakonico/drakspire-api/internal/config"
 	"github.com/drakonico/drakspire-api/internal/jira"
+	"github.com/drakonico/drakspire-api/internal/logging"
 )
 
 const quotaEpsilon = 1e-9
@@ -46,13 +47,15 @@ func (s *Service) GetMembers(ctx context.Context) (MembersResult, error) {
 	if groupID := strings.TrimSpace(s.cfg.Team.JiraGroupID); groupID != "" {
 		users, err := s.client.GetGroupMembers(ctx, groupID)
 		if err != nil {
-			s.logger.Warn("jira group member lookup failed; falling back to config members",
-				"group_id", groupID,
-				"error", err.Error(),
+			s.logger.WarnContext(ctx, "jira group member lookup failed; falling back to config members",
+				logging.EventAttr("event", []string{"web"}, []string{"info"}, "jira_group_lookup", "failure"),
+				slog.Group("labels", slog.String("jira_group_id", groupID)),
+				logging.ErrorAttr(err),
 			)
 		} else if len(users) == 0 {
-			s.logger.Warn("jira group returned no active members; falling back to config members",
-				"group_id", groupID,
+			s.logger.WarnContext(ctx, "jira group returned no active members; falling back to config members",
+				logging.EventAttr("event", []string{"web"}, []string{"info"}, "jira_group_lookup", ""),
+				slog.Group("labels", slog.String("jira_group_id", groupID)),
 			)
 		} else {
 			members := make([]Member, 0, len(users))

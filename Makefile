@@ -82,7 +82,7 @@ pre-commit: ## Run all pre-commit hooks across all files
 	$(PRE_COMMIT) run --all-files
 
 doc: ## Print GoDoc documentation and examples for all packages
-	@for pkg in ./cmd/server ./internal/api ./internal/config ./internal/engine ./internal/jira; do \
+	@for pkg in ./cmd/server ./internal/api ./internal/config ./internal/engine ./internal/jira ./internal/logging; do \
 		echo "=== $$pkg ==="; \
 		$(GO) doc -all -ex "$$pkg"; \
 	done

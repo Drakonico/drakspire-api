@@ -23,10 +23,12 @@
 //   - PORT: TCP listen port (default "8080").
 //   - CORS_ALLOWED_ORIGIN: single origin, comma-separated origins, or "*"
 //     (default "http://localhost:4321,http://127.0.0.1:4321").
+//   - LOG_LEVEL: minimum log verbosity — "debug", "info" (default), "warn", or "error".
 //
 // # Lifecycle
 //
-// Logs are emitted as structured JSON to stdout via log/slog. The HTTP server
-// enforces a 10s ReadHeaderTimeout and drains in-flight requests for up to 10s
-// upon receiving SIGINT or SIGTERM.
+// Logs are emitted as ECS 8.11.0 compatible structured JSON to stdout via
+// internal/logging (built on log/slog). The HTTP server enforces a 10s
+// ReadHeaderTimeout and drains in-flight requests for up to 10s upon receiving
+// SIGINT or SIGTERM.
 package main

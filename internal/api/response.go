@@ -1,12 +1,15 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/drakonico/drakspire-api/internal/jira"
+	"github.com/drakonico/drakspire-api/internal/logging"
 )
 
 // ErrorEnvelope is the structured JSON wrapper for all 4xx/5xx API responses.
@@ -21,16 +24,19 @@ type ErrorBody struct {
 	Details map[string]any `json:"details,omitempty"`
 }
 
-func writeJSON(w http.ResponseWriter, logger *slog.Logger, status int, payload any) {
+func writeJSON(ctx context.Context, w http.ResponseWriter, logger *slog.Logger, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(payload); err != nil {
-		logger.Error("failed to encode JSON response", "error", err.Error())
+		logger.ErrorContext(ctx, "failed to encode JSON response",
+			logging.EventAttr("event", []string{"web"}, []string{"error"}, "json_encode", "failure"),
+			logging.ErrorAttr(err),
+		)
 	}
 }
 
-func writeError(w http.ResponseWriter, logger *slog.Logger, status int, code, message string, details map[string]any) {
-	writeJSON(w, logger, status, ErrorEnvelope{
+func writeError(ctx context.Context, w http.ResponseWriter, logger *slog.Logger, status int, code, message string, details map[string]any) {
+	writeJSON(ctx, w, logger, status, ErrorEnvelope{
 		Error: ErrorBody{
 			Code:    code,
 			Message: message,
@@ -39,7 +45,7 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, status int, code, me
 	})
 }
 
-func writeDomainError(w http.ResponseWriter, logger *slog.Logger, err error) {
+func writeDomainError(ctx context.Context, w http.ResponseWriter, logger *slog.Logger, err error) {
 	var apiErr *jira.APIError
 	if errors.As(err, &apiErr) {
 		status := http.StatusBadGateway
@@ -57,8 +63,10 @@ func writeDomainError(w http.ResponseWriter, logger *slog.Logger, err error) {
 		}
 
 		details := make(map[string]any)
+		labelAttrs := make([]any, 0, 2)
 		if apiErr.FilterID > 0 {
 			details["filter_id"] = apiErr.FilterID
+			labelAttrs = append(labelAttrs, slog.String("jira_filter_id", strconv.Itoa(apiErr.FilterID)))
 		}
 		if apiErr.FilterName != "" {
 			details["filter_name"] = apiErr.FilterName
@@ -68,21 +76,34 @@ func writeDomainError(w http.ResponseWriter, logger *slog.Logger, err error) {
 		}
 		if apiErr.StatusCode > 0 {
 			details["jira_status"] = apiErr.StatusCode
+			labelAttrs = append(labelAttrs, slog.String("jira_status_code", strconv.Itoa(apiErr.StatusCode)))
 		}
 		if len(details) == 0 {
 			details = nil
 		}
 
-		logger.Error("jira api error",
-			"code", string(apiErr.Kind),
-			"status", status,
-			"filter_id", apiErr.FilterID,
-			"error", apiErr.Error(),
-		)
-		writeError(w, logger, status, string(apiErr.Kind), apiErr.Message, details)
+		logAttrs := []any{
+			logging.EventAttr("event", []string{"web"}, []string{"error"}, "jira_api_error", "failure"),
+			slog.Group("http",
+				slog.Group("response", slog.Int("status_code", status)),
+			),
+			logging.ErrorDetails(apiErr, string(apiErr.Kind), ""),
+		}
+		if len(labelAttrs) > 0 {
+			logAttrs = append(logAttrs, slog.Group("labels", labelAttrs...))
+		}
+
+		logger.ErrorContext(ctx, "jira api error", logAttrs...)
+		writeError(ctx, w, logger, status, string(apiErr.Kind), apiErr.Message, details)
 		return
 	}
 
-	logger.Error("internal server error", "error", err.Error())
-	writeError(w, logger, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected internal error occurred.", nil)
+	logger.ErrorContext(ctx, "internal server error",
+		logging.EventAttr("event", []string{"web"}, []string{"error"}, "internal_server_error", "failure"),
+		slog.Group("http",
+			slog.Group("response", slog.Int("status_code", http.StatusInternalServerError)),
+		),
+		logging.ErrorAttr(err),
+	)
+	writeError(ctx, w, logger, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected internal error occurred.", nil)
 }

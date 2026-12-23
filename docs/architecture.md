@@ -23,8 +23,11 @@ internal/
     types.go             # Domain and API response structs
   api/
     handler.go           # Engine interface, HTTP route registration (Go ServeMux), input validation
-    middleware.go        # Recovery, structured request logging, and configurable CORS middleware
+    middleware.go        # Recovery, ECS request logging, and configurable CORS middleware
     response.go          # JSON writer and APIError-to-HTTP-status mapping
+  logging/
+    doc.go               # Package documentation for ECS 8.11.0 slog handler
+    ecs.go               # Zero-dependency ECS JSON handler, ParseLevel, and typed field helpers
 ```
 
 ## Interfaces & Dependency Inversion
@@ -43,9 +46,19 @@ Request → WithRecovery → WithRequestLogging → WithCORS → ServeMux Handle
 ```
 
 - **`WithRecovery`** catches panics and responds with `500 INTERNAL_ERROR`.
-- **`WithRequestLogging`** logs method, path, status code, and latency in milliseconds.
-- **`WithCORS`** accepts a single origin, comma-separated origins, or `*` (logging a warning when rejecting a disallowed origin).
+- **`WithRequestLogging`** logs ECS `http.version`, `http.request.method`, `http.response.status_code`, `http.response.bytes`, `url.path`, `event.duration` (nanoseconds), `event.outcome`, and optional `client.address` / `user_agent.original`.
+- **`WithCORS`** accepts a single origin, comma-separated origins, or `*` (logging an ECS warning with flat `labels.*` when rejecting a disallowed origin).
 - **`accountId` validation** enforces `^[a-zA-Z0-9:._-]+$` before calling the engine.
+
+## ECS 8.11.0 Structured Logging
+
+`internal/logging` wraps the standard library `log/slog` JSON handler with zero external dependencies so every stdout log line conforms to **Elastic Common Schema (ECS) 8.11.0**:
+
+- **Core fields:** `@timestamp` (UTC `RFC3339Nano`), `message`, `ecs.version` (`"8.11.0"`), `service.name` (`"drakspire-api"`), and `log.level` (lowercase `"debug"`, `"info"`, `"warn"`, `"error"`). Optional `log.origin` is supported via `Options.AddSource`.
+- **Event & HTTP fields:** `event.kind`, `event.category`, `event.type`, `event.action`, `event.outcome`, `event.duration` (integer nanoseconds), `http.request.method`, `http.response.status_code`, `http.response.bytes`, `url.path`, `client.address`, `user_agent.original`, and `server.port`.
+- **Error normalization:** Errors are emitted as ECS objects (`error.message`, `error.type`, and optional `error.code` / `error.stack_trace`). Any raw top-level `"error"` string or Go `error` passed to `slog` is automatically normalized into an ECS error object.
+- **Flat labels:** Service-specific metadata (`jira_mode`, `jira_group_id`, `jira_filter_id`, `jira_status_code`, `cors_origin`, etc.) is emitted under `labels.*` as strings.
+- **Level control:** Controlled via `LOG_LEVEL` (`debug`, `info`, `warn`, `error`; default `info`).
 
 ## Strictly Read-Only Jira Cloud REST API v3 Client
 
@@ -106,7 +119,7 @@ Categories are sorted strictly by ascending `priority` (`1` = highest). For each
 
 ## GoDoc Reference
 
-All packages (`cmd/server`, `internal/api`, `internal/config`, `internal/engine`, `internal/jira`) carry package-level `doc.go` comments and runnable `Example*` tests. View or serve them locally with:
+All packages (`cmd/server`, `internal/api`, `internal/config`, `internal/engine`, `internal/jira`, `internal/logging`) carry package-level `doc.go` comments and runnable `Example*` tests. View or serve them locally with:
 
 ```bash
 make doc        # Print package docs and examples (go doc -all -ex)

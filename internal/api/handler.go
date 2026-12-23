@@ -82,8 +82,8 @@ type handler struct {
 	logger   *slog.Logger
 }
 
-func (h *handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, h.logger, http.StatusOK, healthResponse{
+func (h *handler) handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(r.Context(), w, h.logger, http.StatusOK, healthResponse{
 		Status:          "ok",
 		Mode:            h.jiraMode,
 		ConfigLoaded:    true,
@@ -99,27 +99,27 @@ func (h *handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 func (h *handler) handleMembers(w http.ResponseWriter, r *http.Request) {
 	res, err := h.engine.GetMembers(r.Context())
 	if err != nil {
-		writeDomainError(w, h.logger, err)
+		writeDomainError(r.Context(), w, h.logger, err)
 		return
 	}
-	writeJSON(w, h.logger, http.StatusOK, res)
+	writeJSON(r.Context(), w, h.logger, http.StatusOK, res)
 }
 
 func (h *handler) handleRecommendation(w http.ResponseWriter, r *http.Request) {
 	accountID := strings.TrimSpace(r.URL.Query().Get("accountId"))
 	if accountID == "" {
-		writeError(w, h.logger, http.StatusBadRequest, "INVALID_PARAMETER", "Query parameter 'accountId' is required.", nil)
+		writeError(r.Context(), w, h.logger, http.StatusBadRequest, "INVALID_PARAMETER", "Query parameter 'accountId' is required.", nil)
 		return
 	}
 	if !accountIDPattern.MatchString(accountID) {
-		writeError(w, h.logger, http.StatusBadRequest, "INVALID_PARAMETER", "Query parameter 'accountId' contains invalid characters.", nil)
+		writeError(r.Context(), w, h.logger, http.StatusBadRequest, "INVALID_PARAMETER", "Query parameter 'accountId' contains invalid characters.", nil)
 		return
 	}
 
 	res, err := h.engine.Recommend(r.Context(), accountID)
 	if err != nil {
-		writeDomainError(w, h.logger, err)
+		writeDomainError(r.Context(), w, h.logger, err)
 		return
 	}
-	writeJSON(w, h.logger, http.StatusOK, res)
+	writeJSON(r.Context(), w, h.logger, http.StatusOK, res)
 }
