@@ -26,9 +26,19 @@
       }
     ],
     [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "./scripts/bump-chart-version.sh ${nextRelease.version}"
+      }
+    ],
+    [
       "@semantic-release/git",
       {
-        "assets": ["CHANGELOG.md"],
+        "assets": [
+          "CHANGELOG.md",
+          "charts/drakspire-api/Chart.yaml",
+          "charts/drakspire-api/README.md"
+        ],
         "message": "chore(release): ${nextRelease.version}\n\n${nextRelease.notes}"
       }
     ],

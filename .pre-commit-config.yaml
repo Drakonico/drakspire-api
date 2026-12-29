@@ -41,6 +41,14 @@ repos:
         language: system
         pass_filenames: false
 
+  - repo: https://github.com/norwoodj/helm-docs
+    rev: v1.14.2
+    hooks:
+      - id: helm-docs-built
+        args:
+          - --chart-search-root=charts
+          - --template-files=README.md.gotmpl
+
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v4.5.0
     hooks:
