@@ -1,0 +1,32 @@
+Drakspire API has been deployed!
+
+Internal service URL:
+  {{ include "drakspire-api.serviceUrl" . }}
+
+{{- if .Values.ingress.enabled }}
+External URL(s):
+{{- range $host := .Values.ingress.hosts }}
+  {{- range .paths }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+  {{- end }}
+{{- end }}
+{{- else }}
+To access the API locally:
+  kubectl --namespace {{ include "drakspire-api.namespace" . }} port-forward svc/{{ include "drakspire-api.serviceName" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+  curl -s http://127.0.0.1:{{ .Values.service.port }}/api/health
+{{- end }}
+
+{{- if eq .Values.jira.mode "mock" }}
+
+NOTE: Running in mock Jira mode (jira.mode=mock). No requests are sent to Jira Cloud.
+{{- else if and (not .Values.jira.existingSecret) (not .Values.jira.email) (not .Values.jira.apiToken) (not .Values.extraEnvFrom) }}
+
+WARNING: jira.mode is "jira" but no Jira credentials source is configured.
+Provide jira.existingSecret (recommended), extraEnvFrom, or inline jira.email/jira.apiToken.
+{{- end }}
+
+{{- if not (include "drakspire-api.hasConfig" .) }}
+
+NOTE: No configuration ConfigMap is mounted. The container will fall back to /app/config.example.yaml.
+Set config.values, config.raw, or config.existingConfigMap to supply your team policy.
+{{- end }}

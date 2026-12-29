@@ -1,0 +1,20 @@
+{{- if include "drakspire-api.createConfigMap" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "drakspire-api.configMapName" . }}
+  namespace: {{ include "drakspire-api.namespace" . }}
+  labels:
+    {{- include "drakspire-api.labels" . | nindent 4 }}
+  {{- with (include "drakspire-api.annotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+data:
+  {{ .Values.config.configMapKey }}: |
+    {{- if .Values.config.raw }}
+    {{- .Values.config.raw | nindent 4 }}
+    {{- else }}
+    {{- toYaml .Values.config.values | nindent 4 }}
+    {{- end }}
+{{- end }}

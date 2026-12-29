@@ -8,6 +8,7 @@ Strictly read-only Go REST API that evaluates priority-ordered Jira Cloud catego
 - **Priority & quota engine:** Evaluates categories and per-category saved filters in priority order, deduplicates WIP and quota hours by issue key, preserves Jira `ORDER BY`, and never falls back to quota-exhausted categories.
 - **Zero-credential local testing:** Ships with `JIRA_MODE=mock` powered by a real in-memory JQL and `ORDER BY` evaluator.
 - **Container-ready:** Multi-arch (`linux/amd64`, `linux/arm64`) non-root Docker images published to `ghcr.io/drakonico/drakspire-api` when a GitHub Release is published.
+- **Kubernetes-ready:** Subchart-friendly Helm chart published to `oci://ghcr.io/drakonico/charts/drakspire-api` with Restricted PSS defaults and JSON Schema validation.
 
 ## Quick Start (Mock Mode)
 
@@ -43,7 +44,8 @@ Full machine-readable contract: **[docs/openapi.yaml](./docs/openapi.yaml)** (Op
 
 | Goal | Document |
 | --- | --- |
-| Deploy for a team (Jira token, GHCR, Compose, Kubernetes, troubleshooting) | [docs/deployment.md](./docs/deployment.md) |
+| Deploy for a team (Jira token, GHCR, Compose, Kubernetes/Helm, troubleshooting) | [docs/deployment.md](./docs/deployment.md) |
+| Install or embed the Helm chart in Kubernetes | [charts/drakspire-api/README.md](./charts/drakspire-api/README.md) |
 | Configure `config.yaml`, env vars, Jira IDs, and mock personas | [docs/configuration.md](./docs/configuration.md) |
 | Inspect the official API contract (OpenAPI 3.1.0) | [docs/openapi.yaml](./docs/openapi.yaml) |
 | Understand the Go packages, Jira v3 client, and engine algorithm | [docs/architecture.md](./docs/architecture.md) |

@@ -1,0 +1,341 @@
+# Default values for drakspire-api.
+# This chart is designed to work both standalone and as a dependency (subchart)
+# of an umbrella Helm chart.
+
+# -- Global parameters shared across umbrella charts and subcharts.
+global:
+  # -- Global container image registry override (takes precedence over image.registry).
+  imageRegistry: ""
+  # -- Global image pull secrets (string names or {name: ...} objects).
+  imagePullSecrets: []
+  # -- Labels added to every resource created by this chart.
+  commonLabels: {}
+  # -- Annotations added to every resource created by this chart.
+  commonAnnotations: {}
+
+# -- Partially override the chart name.
+nameOverride: ""
+# -- Fully override the generated release/resource name.
+fullnameOverride: ""
+# -- Override the target namespace (defaults to .Release.Namespace).
+namespaceOverride: ""
+# -- Kubernetes cluster DNS domain (used for internal FQDN generation in helpers).
+clusterDomain: cluster.local
+
+# -- Number of pod replicas (ignored when autoscaling.enabled is true).
+replicaCount: 1
+# -- Number of old ReplicaSets to retain for rollback.
+revisionHistoryLimit: 10
+
+# -- Deployment update strategy.
+# @default -- See `values.yaml`
+updateStrategy:
+  type: RollingUpdate
+
+image:
+  # -- Container image registry.
+  registry: ghcr.io
+  # -- Container image repository (without registry).
+  repository: drakonico/drakspire-api
+  # -- Container image pull policy.
+  pullPolicy: IfNotPresent
+  # -- Container image tag (defaults to Chart.appVersion when empty).
+  tag: ""
+  # -- Optional image digest (e.g. sha256:...). Overrides tag when set.
+  digest: ""
+
+# -- Image pull secrets for private registries (string names or {name: ...} objects).
+imagePullSecrets: []
+
+# -- Extra labels applied to all resources rendered by this chart.
+commonLabels: {}
+# -- Extra annotations applied to all resources rendered by this chart.
+commonAnnotations: {}
+# -- Extra labels applied to Deployment pods.
+podLabels: {}
+# -- Extra annotations applied to Deployment pods.
+podAnnotations: {}
+
+serviceAccount:
+  # -- Create a dedicated ServiceAccount for the workload.
+  create: true
+  # -- Explicit ServiceAccount name (generated from fullname when empty and create is true).
+  name: ""
+  # -- Mount the Kubernetes API token into pods (not needed by drakspire-api).
+  automountServiceAccountToken: false
+  # -- Annotations to add to the ServiceAccount (e.g. IRSA / Workload Identity).
+  annotations: {}
+
+# -- Pod-level security context (compatible with Kubernetes Restricted Pod Security Standard).
+# @default -- See `values.yaml`
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container-level security context (compatible with Kubernetes Restricted Pod Security Standard).
+# @default -- See `values.yaml`
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+server:
+  # -- TCP port the Go HTTP server listens on.
+  port: 8080
+  # -- Single origin, comma-separated browser origins, or "*".
+  corsAllowedOrigin: "http://localhost:4321,http://127.0.0.1:4321"
+
+logging:
+  # -- Minimum ECS 8.11 JSON log level: debug, info, warn (or warning), error.
+  level: "info"
+
+jira:
+  # -- Operating mode: "jira" (live read-only Jira Cloud) or "mock" (in-memory demo data).
+  mode: "jira"
+  # -- Jira Cloud site URL (e.g. https://your-domain.atlassian.net). Optional in mock mode
+  # or when provided via existingSecret (secretKeys.baseUrl) / extraEnvFrom.
+  baseUrl: ""
+  # -- Name of an existing Secret containing Jira credentials (recommended for production).
+  # When set, the chart does not create a Secret.
+  existingSecret: ""
+  # -- Keys inside existingSecret (or the chart-managed Secret).
+  secretKeys:
+    email: "JIRA_EMAIL"
+    apiToken: "JIRA_API_TOKEN"
+    # -- Optional key for JIRA_BASE_URL. When non-empty and jira.baseUrl is empty,
+    # JIRA_BASE_URL is sourced from secretKeyRef.
+    baseUrl: ""
+  # -- Inline Jira service account email (used only when existingSecret is empty).
+  # Prefer existingSecret (e.g. External Secrets Operator / Sealed Secrets) for production.
+  email: ""
+  # -- Inline classic Atlassian API token (used only when existingSecret is empty).
+  # Prefer existingSecret for production.
+  apiToken: ""
+
+config:
+  # -- Name of an existing ConfigMap holding the YAML configuration file.
+  # When set, the chart does not create a ConfigMap.
+  existingConfigMap: ""
+  # -- Key inside the ConfigMap holding the YAML file content.
+  configMapKey: "config.yaml"
+  # -- Directory where the configuration file is mounted read-only.
+  mountPath: "/config"
+  # -- Raw YAML string written verbatim into the chart-managed ConfigMap.
+  # Takes precedence over config.values when non-empty.
+  raw: ""
+  # -- Structured config.yaml map serialized to YAML in the chart-managed ConfigMap.
+  # Ignored when config.existingConfigMap or config.raw is set.
+  values: {}
+  # Example (matching backend/config.example.yaml):
+  # values:
+  #   team:
+  #     total_capacity_hours: 160
+  #     quota_window:
+  #       type: "weekly"
+  #       rolling_days: 7
+  #     jira_group_id: ""
+  #     members:
+  #       - display_name: "Alex Rivera"
+  #         account_id: "5b10ac8d82e05b22cc7d4ef5"
+  #   jira:
+  #     todo_statuses:
+  #       - "To Do"
+  #       - "Ready for Dev"
+  #     in_progress_statuses:
+  #       - "In Progress"
+  #       - "In Review"
+  #     done_statuses:
+  #       - "Done"
+  #       - "Closed"
+  #     done_date_field: "resolutiondate"
+  #     default_estimate_hours: 0
+  #   categories:
+  #     bau:
+  #       priority: 1
+  #       name: "Operations / BAU"
+  #       max_capacity_percent: 20
+  #       filters:
+  #         critical_incidents:
+  #           priority: 1
+  #           name: "Critical Incidents"
+  #           jira_filter_id: 10001
+  #     projects:
+  #       priority: 2
+  #       name: "Initiatives & Projects"
+  #       max_capacity_percent: null
+  #       filters:
+  #         prioritized_backlog:
+  #           priority: 1
+  #           name: "Prioritized Backlog"
+  #           jira_filter_id: 10010
+
+service:
+  # -- Kubernetes Service type.
+  type: ClusterIP
+  # -- Kubernetes Service port.
+  port: 8080
+  # -- Static NodePort when service.type is NodePort or LoadBalancer.
+  nodePort: null
+  # -- Optional static clusterIP (use "None" for headless Service).
+  clusterIP: ""
+  # -- Service session affinity ("None" or "ClientIP").
+  sessionAffinity: None
+  # -- Extra annotations on the Service.
+  annotations: {}
+  # -- Extra labels on the Service.
+  labels: {}
+
+ingress:
+  # -- Enable Ingress resource creation.
+  enabled: false
+  # -- IngressClass name (e.g. nginx, traefik, alb).
+  className: ""
+  # -- Ingress annotations (values are rendered via tpl).
+  annotations: {}
+  # -- List of Ingress host rules.
+  # @default -- See `values.yaml`
+  hosts:
+    - host: drakspire-api.local
+      paths:
+        - path: /
+          pathType: Prefix
+  # -- Ingress TLS configuration.
+  tls: []
+  #  - secretName: drakspire-api-tls
+  #    hosts:
+  #      - drakspire-api.local
+
+# -- Container CPU and memory requests/limits.
+# @default -- See `values.yaml`
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+# -- Startup probe targeting GET /api/health.
+# @default -- See `values.yaml`
+startupProbe:
+  enabled: true
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 12
+
+# -- Readiness probe targeting GET /api/health.
+# @default -- See `values.yaml`
+readinessProbe:
+  enabled: true
+  httpGet:
+    path: /api/health
+    port: http
+  initialDelaySeconds: 2
+  periodSeconds: 15
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# -- Liveness probe targeting GET /api/health.
+# @default -- See `values.yaml`
+livenessProbe:
+  enabled: true
+  httpGet:
+    path: /api/health
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 30
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+autoscaling:
+  # -- Enable HorizontalPodAutoscaler (autoscaling/v2).
+  enabled: false
+  # -- Minimum replica count.
+  minReplicas: 2
+  # -- Maximum replica count.
+  maxReplicas: 5
+  # -- Target average CPU utilization percentage (set null to disable).
+  targetCPUUtilizationPercentage: 80
+  # -- Target average memory utilization percentage (set null to disable).
+  targetMemoryUtilizationPercentage: null
+  # -- Optional HPA scaling behavior policy.
+  behavior: {}
+
+podDisruptionBudget:
+  # -- Enable PodDisruptionBudget (policy/v1).
+  enabled: false
+  # -- Minimum available pods (integer or percentage string).
+  minAvailable: 1
+  # -- Maximum unavailable pods (integer or percentage string). Takes precedence over minAvailable if set.
+  maxUnavailable: null
+
+networkPolicy:
+  # -- Enable NetworkPolicy restricting ingress and egress traffic.
+  enabled: false
+  # -- Allow outbound TCP/443 traffic (required for Jira Cloud REST API v3).
+  allowJiraEgress: true
+  # -- List of NetworkPolicyPeer entries allowed to reach server.port.
+  ingressFrom: []
+  # -- Additional raw NetworkPolicy ingress rules.
+  extraIngress: []
+  # -- Additional raw NetworkPolicy egress rules.
+  extraEgress: []
+
+# -- Extra environment variables appended to the main container (supports tpl on strings).
+extraEnv: []
+# -- Extra envFrom entries (ConfigMaps/Secrets) appended to the main container.
+extraEnvFrom: []
+# -- Extra volumes appended to the Pod spec.
+extraVolumes: []
+# -- Extra volumeMounts appended to the main container.
+extraVolumeMounts: []
+# -- Init containers added to the Pod spec.
+initContainers: []
+# -- Sidecar/extra containers added to the Pod spec.
+extraContainers: []
+# -- Container lifecycle hooks.
+lifecycle: {}
+# -- Pod termination grace period in seconds.
+terminationGracePeriodSeconds: 30
+# -- Pod PriorityClass name.
+priorityClassName: ""
+# -- Pod RuntimeClass name.
+runtimeClassName: ""
+# -- Pod DNS policy.
+dnsPolicy: ""
+# -- Pod DNS configuration.
+dnsConfig: {}
+# -- Extra /etc/hosts entries.
+hostAliases: []
+# -- Node selector labels.
+nodeSelector: {}
+# -- Pod tolerations.
+tolerations: []
+# -- Pod affinity/anti-affinity rules.
+affinity: {}
+# -- Pod topology spread constraints.
+topologySpreadConstraints: []
+
+# -- Extra arbitrary Kubernetes manifests rendered alongside the chart (supports tpl).
+extraObjects: []
+
+tests:
+  # -- Enable Helm connection test pod (helm test).
+  enabled: true
+  image:
+    # -- Test container image registry.
+    registry: docker.io
+    # -- Test container image repository.
+    repository: library/busybox
+    # -- Test container image tag.
+    tag: "1.37.0"
+    # -- Test container pull policy.
+    pullPolicy: IfNotPresent

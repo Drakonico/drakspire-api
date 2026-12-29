@@ -7,10 +7,13 @@ IMAGE ?= drakspire-api:local
 PORT ?= 8080
 CORS_ALLOWED_ORIGIN ?= http://localhost:4321,http://127.0.0.1:4321
 PRE_COMMIT ?= pre-commit
+HELM ?= helm
+HELM_DOCS ?= helm-docs
+CHART_DIR := charts/drakspire-api
 GOLANGCI_LINT ?= golangci-lint
 GOVULNCHECK ?= govulncheck
 
-.PHONY: help build run run-mock test test-race vet fmt fmt-check tidy-check lint vulncheck doc doc-serve hooks pre-commit verify docker-build docker-run-mock clean
+.PHONY: help build run run-mock test test-race vet fmt fmt-check tidy-check lint vulncheck doc doc-serve helm-docs helm-lint helm-template hooks pre-commit verify docker-build docker-run-mock clean
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -89,6 +92,31 @@ doc: ## Print GoDoc documentation and examples for all packages
 
 doc-serve: ## Serve interactive HTML GoDoc locally (Go 1.25+)
 	$(GO) doc -http
+
+helm-docs: ## Regenerate Helm chart README.md from Chart.yaml, values.yaml, and README.md.gotmpl
+	@if ! command -v $(HELM_DOCS) >/dev/null 2>&1; then \
+		echo "Error: '$(HELM_DOCS)' CLI not found."; \
+		echo "Install it first: go install github.com/norwoodj/helm-docs/cmd/helm-docs@v1.14.2"; \
+		exit 1; \
+	fi
+	$(HELM_DOCS) --chart-search-root=charts --template-files=README.md.gotmpl
+
+helm-lint: ## Lint the Helm chart in strict mode
+	@if ! command -v $(HELM) >/dev/null 2>&1; then \
+		echo "Error: '$(HELM)' CLI not found."; \
+		echo "Install Helm v3+: https://helm.sh/docs/intro/install/"; \
+		exit 1; \
+	fi
+	$(HELM) lint --strict $(CHART_DIR)
+	$(HELM) lint --strict $(CHART_DIR) --set jira.mode=mock
+
+helm-template: ## Render Helm chart manifests locally (mock mode)
+	@if ! command -v $(HELM) >/dev/null 2>&1; then \
+		echo "Error: '$(HELM)' CLI not found."; \
+		echo "Install Helm v3+: https://helm.sh/docs/intro/install/"; \
+		exit 1; \
+	fi
+	$(HELM) template drakspire-api $(CHART_DIR) --set jira.mode=mock
 
 verify: vet test-race build ## Run vet, race tests, and build
 

@@ -1,0 +1,36 @@
+{{- if .Values.tests.enabled -}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "drakspire-api.fullname" . }}-test-connection"
+  namespace: {{ include "drakspire-api.namespace" . }}
+  labels:
+    {{- include "drakspire-api.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: wget
+      image: {{ printf "%s/%s:%s" (trimSuffix "/" .Values.tests.image.registry) (trimPrefix "/" .Values.tests.image.repository) .Values.tests.image.tag | quote }}
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - wget
+        - -qO-
+        - --timeout=5
+        - http://{{ include "drakspire-api.serviceName" . }}:{{ .Values.service.port }}/api/health
+{{- end }}

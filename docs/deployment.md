@@ -99,7 +99,21 @@ services:
 
 Binding `127.0.0.1:8080:8080` keeps the API off public interfaces so you can place a TLS/SSO reverse proxy in front of it.
 
-### Option C — Kubernetes
+### Option C — Kubernetes (Helm Chart — Recommended)
+
+Deploy with the published OCI Helm chart (supports standalone use and umbrella/subchart composition):
+
+```bash
+helm upgrade --install drakspire-api oci://ghcr.io/drakonico/charts/drakspire-api \
+  --namespace drakspire --create-namespace \
+  -f my-values.yaml
+```
+
+For mock mode, `existingSecret` setup, subchart dependency patterns, `extraObjects`, and all configuration values, see [charts/drakspire-api/README.md](../charts/drakspire-api/README.md).
+
+#### Raw Manifest Reference
+
+If you prefer managing plain Kubernetes YAML without Helm:
 
 ```yaml
 apiVersion: apps/v1

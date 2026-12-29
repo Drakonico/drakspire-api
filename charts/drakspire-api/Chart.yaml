@@ -1,0 +1,30 @@
+apiVersion: v2
+name: drakspire-api
+description: Strictly read-only Jira Cloud task recommendation REST API (Go)
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+kubeVersion: ">=1.26.0-0"
+home: https://github.com/drakonico/drakspire-api
+sources:
+  - https://github.com/drakonico/drakspire-api
+keywords:
+  - jira
+  - drakspire
+  - recommendation
+  - api
+  - go
+  - read-only
+maintainers:
+  - name: Drakonico
+    url: https://github.com/drakonico
+annotations:
+  artifacthub.io/license: MIT
+  artifacthub.io/links: |
+    - name: Source
+      url: https://github.com/drakonico/drakspire-api
+    - name: Documentation
+      url: https://github.com/drakonico/drakspire-api/blob/master/docs/deployment.md
+  artifacthub.io/images: |
+    - name: drakspire-api
+      image: ghcr.io/drakonico/drakspire-api:0.2.0
