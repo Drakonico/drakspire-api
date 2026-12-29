@@ -1,6 +1,6 @@
 # drakspire-api
 
-![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.2.0](https://img.shields.io/badge/AppVersion-0.2.0-informational?style=flat-square)
+![Version: 0.3.0-snapshot.2](https://img.shields.io/badge/Version-0.3.0--snapshot.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.0-snapshot.2](https://img.shields.io/badge/AppVersion-0.3.0--snapshot.2-informational?style=flat-square)
 
 Strictly read-only Jira Cloud task recommendation REST API (Go)
 
@@ -104,7 +104,7 @@ All named templates are strictly prefixed with `drakspire-api.*` to avoid collis
 ```yaml
 dependencies:
   - name: drakspire-api
-    version: "0.2.0"
+    version: "0.3.0-snapshot.2"
     repository: "oci://ghcr.io/drakonico/charts"
     # Optional alias or feature flag:
     # alias: jira-recommender

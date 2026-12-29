@@ -1,3 +1,9 @@
+## [0.3.0-snapshot.2](https://github.com/Drakonico/drakspire-api/compare/v0.3.0-snapshot.1...v0.3.0-snapshot.2) (2026-12-29)
+
+### Features
+
+* **helm:** add subchart-ready Kubernetes Helm chart with helm-docs ([e0024eb](https://github.com/Drakonico/drakspire-api/commit/e0024eb72a1c2767010cceacd1f8d44e67c4a47e))
+
 ## [0.3.0-snapshot.1](https://github.com/Drakonico/drakspire-api/compare/v0.2.0...v0.3.0-snapshot.1) (2026-12-23)
 
 ### Features
