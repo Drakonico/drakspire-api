@@ -3,12 +3,33 @@ Drakspire API has been deployed!
 Internal service URL:
   {{ include "drakspire-api.serviceUrl" . }}
 
-{{- if .Values.ingress.enabled }}
+{{- if or .Values.ingress.enabled .Values.httpRoute.enabled }}
 External URL(s):
+{{- if .Values.ingress.enabled }}
 {{- range $host := .Values.ingress.hosts }}
   {{- range .paths }}
   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
   {{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.httpRoute.enabled }}
+{{- $hostnames := .Values.httpRoute.hostnames }}
+{{- range $host := $hostnames }}
+  {{- range $rule := $.Values.httpRoute.rules }}
+    {{- if $rule.matches }}
+      {{- range $match := $rule.matches }}
+        {{- if and $match.path $match.path.value }}
+  {{ $host }}{{ $match.path.value }} (HTTPRoute)
+        {{- end }}
+      {{- end }}
+    {{- else }}
+  {{ $host }}/ (HTTPRoute)
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if not $hostnames }}
+  HTTPRoute {{ include "drakspire-api.fullname" . }} attached to configured parentRefs.
+{{- end }}
 {{- end }}
 {{- else }}
 To access the API locally:

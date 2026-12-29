@@ -133,6 +133,20 @@ drakspire-api:
     existingConfigMap: platform-drakspire-config
   ingress:
     enabled: false
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: shared-gateway
+        namespace: gateway-system
+        sectionName: https
+    hostnames:
+      - drakspire-api.internal.example.com
+    # Optional: omit backendRefs to target this chart's Service automatically.
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
   networkPolicy:
     enabled: true
     ingressFrom:
@@ -149,9 +163,10 @@ drakspire-api:
 | `nameOverride`, `fullnameOverride`, `namespaceOverride` | Control generated resource names and target namespace. |
 | `jira.existingSecret` + `jira.secretKeys.{email,apiToken,baseUrl}` | Reuse any external or parent-managed Secret layout. |
 | `config.existingConfigMap` / `config.raw` / `config.values` | Supply `config.yaml` via parent ConfigMap, verbatim YAML string, or structured map. |
+| `httpRoute` | Expose the API via Kubernetes Gateway API `HTTPRoute` (`gateway.networking.k8s.io/v1`) with `tpl`-enabled `parentRefs`, `hostnames`, `matches`, `filters`, and auto-wired or custom `backendRefs`. |
 | `extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts` | Inject extra env vars (rendered with `tpl`), secrets, or sidecar configs. |
 | `initContainers`, `extraContainers` | Attach init steps or sidecars (rendered with `tpl`). |
-| `extraObjects` | Render arbitrary extra Kubernetes manifests (e.g. `ExternalSecret`, `ServiceMonitor`, `VirtualService`, `HTTPRoute`) via `tpl`. |
+| `extraObjects` | Render arbitrary extra Kubernetes manifests (e.g. `ExternalSecret`, `ServiceMonitor`, `VirtualService`) via `tpl`. |
 | `networkPolicy.ingressFrom`, `extraIngress`, `extraEgress` | Allow traffic from companion frontend pods or internal proxies. |
 
 ### 4. Reusable Template Helpers

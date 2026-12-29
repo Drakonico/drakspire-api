@@ -143,16 +143,21 @@ jobs:
 
       - name: Validate rendered manifests with kubeconform
         run: |
+          SCHEMA_ARGS=(
+            -schema-location default
+            -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+          )
+
           helm template test-mock charts/drakspire-api \
             --set jira.mode=mock \
-            | kubeconform -strict -summary
+            | kubeconform -strict -summary "${SCHEMA_ARGS[@]}"
 
           helm template test-live charts/drakspire-api \
             --set jira.baseUrl=https://your-domain.atlassian.net \
             --set jira.existingSecret=drakspire-credentials \
             --set config.values.team.total_capacity_hours=160 \
             --set config.values.team.quota_window.type=weekly \
-            | kubeconform -strict -summary
+            | kubeconform -strict -summary "${SCHEMA_ARGS[@]}"
 
           helm template test-full charts/drakspire-api \
             --set global.imageRegistry=ghcr.io \
@@ -166,7 +171,12 @@ jobs:
             --set ingress.className=nginx \
             --set ingress.tls[0].secretName=drakspire-tls \
             --set ingress.tls[0].hosts[0]=drakspire-api.local \
+            --set httpRoute.enabled=true \
+            --set httpRoute.parentRefs[0].name=shared-gateway \
+            --set httpRoute.parentRefs[0].namespace=gateway-system \
+            --set httpRoute.parentRefs[0].sectionName=https \
+            --set httpRoute.hostnames[0]=drakspire-api.local \
             --set autoscaling.enabled=true \
             --set podDisruptionBudget.enabled=true \
             --set networkPolicy.enabled=true \
-            | kubeconform -strict -summary
+            | kubeconform -strict -summary "${SCHEMA_ARGS[@]}"

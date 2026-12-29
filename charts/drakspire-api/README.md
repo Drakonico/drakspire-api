@@ -132,6 +132,20 @@ drakspire-api:
     existingConfigMap: platform-drakspire-config
   ingress:
     enabled: false
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: shared-gateway
+        namespace: gateway-system
+        sectionName: https
+    hostnames:
+      - drakspire-api.internal.example.com
+    # Optional: omit backendRefs to target this chart's Service automatically.
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
   networkPolicy:
     enabled: true
     ingressFrom:
@@ -148,9 +162,10 @@ drakspire-api:
 | `nameOverride`, `fullnameOverride`, `namespaceOverride` | Control generated resource names and target namespace. |
 | `jira.existingSecret` + `jira.secretKeys.{email,apiToken,baseUrl}` | Reuse any external or parent-managed Secret layout. |
 | `config.existingConfigMap` / `config.raw` / `config.values` | Supply `config.yaml` via parent ConfigMap, verbatim YAML string, or structured map. |
+| `httpRoute` | Expose the API via Kubernetes Gateway API `HTTPRoute` (`gateway.networking.k8s.io/v1`) with `tpl`-enabled `parentRefs`, `hostnames`, `matches`, `filters`, and auto-wired or custom `backendRefs`. |
 | `extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts` | Inject extra env vars (rendered with `tpl`), secrets, or sidecar configs. |
 | `initContainers`, `extraContainers` | Attach init steps or sidecars (rendered with `tpl`). |
-| `extraObjects` | Render arbitrary extra Kubernetes manifests (e.g. `ExternalSecret`, `ServiceMonitor`, `VirtualService`, `HTTPRoute`) via `tpl`. |
+| `extraObjects` | Render arbitrary extra Kubernetes manifests (e.g. `ExternalSecret`, `ServiceMonitor`, `VirtualService`) via `tpl`. |
 | `networkPolicy.ingressFrom`, `extraIngress`, `extraEgress` | Allow traffic from companion frontend pods or internal proxies. |
 
 ### 4. Reusable Template Helpers
@@ -206,6 +221,12 @@ Kubernetes: `>=1.26.0-0`
 | global.imagePullSecrets | list | `[]` | Global image pull secrets (string names or {name: ...} objects). |
 | global.imageRegistry | string | `""` | Global container image registry override (takes precedence over image.registry). |
 | hostAliases | list | `[]` | Extra /etc/hosts entries. |
+| httpRoute.annotations | object | `{}` | Extra annotations on the HTTPRoute (values are rendered via tpl). |
+| httpRoute.enabled | bool | `false` | Enable Gateway API HTTPRoute (`gateway.networking.k8s.io/v1`) resource creation. |
+| httpRoute.hostnames | list | `[]` | Hostnames matched by the HTTPRoute (supports tpl). |
+| httpRoute.labels | object | `{}` | Extra labels on the HTTPRoute. |
+| httpRoute.parentRefs | list | `[]` | Gateway API parentRefs attaching this route to one or more Gateways (supports tpl). |
+| httpRoute.rules | list | See `values.yaml` | HTTPRoute rules. When backendRefs is omitted from a rule, it defaults to this chart's Service and service.port. |
 | image.digest | string | `""` | Optional image digest (e.g. sha256:...). Overrides tag when set. |
 | image.pullPolicy | string | `"IfNotPresent"` | Container image pull policy. |
 | image.registry | string | `"ghcr.io"` | Container image registry. |

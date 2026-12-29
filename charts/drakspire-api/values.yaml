@@ -211,6 +211,43 @@ ingress:
   #    hosts:
   #      - drakspire-api.local
 
+httpRoute:
+  # -- Enable Gateway API HTTPRoute (`gateway.networking.k8s.io/v1`) resource creation.
+  enabled: false
+  # -- Extra annotations on the HTTPRoute (values are rendered via tpl).
+  annotations: {}
+  # -- Extra labels on the HTTPRoute.
+  labels: {}
+  # -- Gateway API parentRefs attaching this route to one or more Gateways (supports tpl).
+  parentRefs: []
+  #  - name: shared-gateway
+  #    namespace: gateway-system
+  #    sectionName: https
+  # -- Hostnames matched by the HTTPRoute (supports tpl).
+  hostnames: []
+  #  - drakspire-api.local
+  # -- HTTPRoute rules. When backendRefs is omitted from a rule, it defaults to this chart's Service and service.port.
+  # @default -- See `values.yaml`
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+  # Optional fields per rule:
+  #   filters:
+  #     - type: RequestHeaderModifier
+  #       requestHeaderModifier:
+  #         set:
+  #           - name: X-Forwarded-Prefix
+  #             value: /api
+  #   timeouts:
+  #     request: 15s
+  #     backendRequest: 10s
+  #   backendRefs:
+  #     - name: custom-service
+  #       port: 8080
+  #       weight: 1
+
 # -- Container CPU and memory requests/limits.
 # @default -- See `values.yaml`
 resources:
