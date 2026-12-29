@@ -1,3 +1,9 @@
+## [0.3.0-snapshot.3](https://github.com/Drakonico/drakspire-api/compare/v0.3.0-snapshot.2...v0.3.0-snapshot.3) (2026-12-29)
+
+### Features
+
+* **helm:** add Gateway API HTTPRoute support ([63f05f7](https://github.com/Drakonico/drakspire-api/commit/63f05f7520133d3821b169cd4494726d55b46dd3))
+
 ## [0.3.0-snapshot.2](https://github.com/Drakonico/drakspire-api/compare/v0.3.0-snapshot.1...v0.3.0-snapshot.2) (2026-12-29)
 
 ### Features
